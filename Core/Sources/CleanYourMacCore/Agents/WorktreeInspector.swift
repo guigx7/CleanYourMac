@@ -70,14 +70,14 @@ public struct WorktreeInspector: Sendable {
         f.changes = git.changedPaths(in: url)?.count
         f.localCommits = git.localOnlyCommits(in: url)
         f.bases = git.bases(in: url)
-        for base in f.bases ?? [] {
-            let how = git.containment(in: base, worktree: url)
-            if how == .ancestor || how == .sameContent {
-                // Ancestral explica melhor; uma base com o mesmo conteúdo serve se nenhuma tiver os commits.
-                if f.mergedInto == nil || how == .ancestor { f.mergedInto = (base, how) }
-                if how == .ancestor { break }
-            } else if how == .unknown {
-                f.containmentUnknown = true
+        let bases = f.bases ?? []
+        if let base = bases.first(where: { git.isAncestor(of: $0, worktree: url) }) {
+            f.mergedInto = (base, .ancestor)
+        } else {
+            for base in bases {
+                let how = git.containment(in: base, worktree: url)
+                if how == .ancestor || how == .sameContent { f.mergedInto = (base, how); break }
+                if how == .unknown { f.containmentUnknown = true }
             }
         }
         f.headReachable = git.headReachable(in: url)

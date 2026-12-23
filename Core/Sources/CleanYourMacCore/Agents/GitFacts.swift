@@ -43,6 +43,11 @@ extension GitTool {
         return found.sorted()
     }
 
+    /// O `HEAD` já está no histórico da base (pergunta barata, antes de comparar conteúdo).
+    public func isAncestor(of base: String, worktree: URL) -> Bool {
+        ask(["merge-base", "--is-ancestor", "HEAD", "refs/remotes/" + base], in: worktree)?.status == 0
+    }
+
     public func containment(in base: String, worktree: URL) -> GitContainment {
         let ref = "refs/remotes/" + base
         guard let r = ask(["merge-base", "--is-ancestor", "HEAD", ref], in: worktree) else { return .unknown }
