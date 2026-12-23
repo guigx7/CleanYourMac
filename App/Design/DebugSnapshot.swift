@@ -27,7 +27,9 @@ enum DebugSnapshot {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             let windows = NSApp.windows.filter(\.isVisible)
             let target = env["CYM_SNAPSHOT_GUIDE"] == "1" ? windows.first { $0 is NSPanel } : windows.first
-            guard let view = target?.contentView,
+            // CYM_SNAPSHOT_SHEET=1: a folha aberta sobre a janela (confirmações).
+            let sheet = env["CYM_SNAPSHOT_SHEET"] == "1" ? windows.compactMap(\.attachedSheet).first : nil
+            guard let view = (sheet ?? target)?.contentView,
                   let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))

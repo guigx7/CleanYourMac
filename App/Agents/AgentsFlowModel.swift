@@ -10,7 +10,7 @@ extension AgentsScan: AgentsScanning {}
 
 protocol AgentsRemoving: Sendable {
     /// Resultado por id do alvo.
-    func remove(_ targets: [AgentsTarget]) async -> [String: Result<Void, CleanFailure>]
+    func remove(_ targets: [AgentsTarget], mode: RemovalMode) async -> [String: Result<Void, CleanFailure>]
 }
 
 extension AgentsRemover: AgentsRemoving {}
@@ -30,19 +30,29 @@ final class AgentsFlowModel {
         var freed: Int64
         /// id da sessão ou caminho da pasta → motivo
         var failed: [String: String]
+        var mode: RemovalMode = .trash
+        /// Repositórios com worktree removida inteira: o git ainda guarda o registro delas.
+        var repositories: [String] = []
     }
 
     private(set) var phase: Phase = .intro
-    private(set) var report: AgentsReport? { didSet { index() } }
+    private(set) var report: AgentsReport? { didSet { index(); measureSelection() } }
     private(set) var scanStep: String?
     var managerOpen = false
     var section: Section = .worktrees
-    private(set) var selection: Set<String> = []
+    /// Estado mostrado na lista de worktrees; `nil` mostra todas.
+    var statusFilter: WorktreeStatus?
+    private(set) var selection: Set<String> = [] { didSet { measureSelection() } }
+    /// Marcados e o tamanho deles: a recriável de uma worktree marcada inteira não conta à parte.
+    private(set) var selectedCount = 0
+    private(set) var selectedSize: Int64 = 0
     /// Ids que o usuário desmarcou à mão: o "Limpar" do cartão não os marca de novo. Marcar outra vez tira daqui.
     private(set) var deselectedByUser: Set<String> = []
-    /// Tamanho de cada id marcável (caminho da recriável ou id da sessão): o rodapé não percorre o relatório a cada desenho.
-    @ObservationIgnored private var sizeByID: [String: Int64] = [:]
-    var confirmingRemoval = false
+    /// Ids marcáveis do relatório (caminho da recriável, worktree inteira ou sessão).
+    @ObservationIgnored private var knownIDs: Set<String> = []
+    /// O Lixo é o padrão a cada confirmação; a escolha não fica guardada.
+    var confirmingRemoval = false { didSet { if confirmingRemoval, !oldValue { removalMode = .trash } } }
+    var removalMode: RemovalMode = .trash
 
     private let scan: any AgentsScanning
     private let remover: any AgentsRemoving
@@ -106,10 +116,14 @@ final class AgentsFlowModel {
     }
 
     private func index() {
-        sizeByID = [:]
-        guard let report else { return }
-        for item in report.worktrees.flatMap(\.items) { sizeByID[item.url.path] = item.size }
-        for s in report.sessions { sizeByID[s.id] = s.size }
+        guard let report else { knownIDs = []; return }
+        knownIDs = Set(report.worktrees.flatMap { e in e.items.map(\.url.path) + (e.wholeID.map { [$0] } ?? []) } + report.sessions.map(\.id))
+    }
+
+    private func measureSelection() {
+        let targets = selection.isEmpty ? [] : report?.targets(for: selection) ?? []
+        selectedCount = targets.count
+        selectedSize = targets.reduce(0) { $0 + $1.size }
     }
 
     // MARK: - Gerenciador
@@ -117,11 +131,28 @@ final class AgentsFlowModel {
     /// Com `autoselect` (cartão), marca os ids dos cartões da seção; sem (revisar tudo), a seleção fica como está.
     func openManager(_ section: Section, autoselect: Bool = false) {
         self.section = section
+        statusFilter = nil
         if autoselect { selection.formUnion(tileIDs(section)) }
         managerOpen = true
     }
 
     func closeManager() { managerOpen = false }
+
+    /// "Revisar" do cartão das encerradas: abre só elas, sem marcar nada.
+    func openFinished() {
+        openManager(.worktrees)
+        statusFilter = .finished
+    }
+
+    private var finished: [WorktreeEntry] { (report?.worktrees ?? []).filter { $0.wholeID != nil } }
+
+    /// Encerradas sem nada que só exista nelas; as outras a pessoa marca uma a uma.
+    var easyFinishedIDs: Set<String> { Set(finished.filter { $0.inspection?.onlyHere.isEmpty == true }.compactMap(\.wholeID)) }
+
+    func selectFinished() { setAll(Array(easyFinishedIDs), selected: true) }
+
+    /// Worktrees marcadas para sair inteiras.
+    var selectedWorktrees: [WorktreeEntry] { finished.filter { $0.wholeID.map(selection.contains) ?? false } }
 
     private func tileIDs(_ section: Section) -> Set<String> {
         guard let report else { return [] }
@@ -171,10 +202,6 @@ final class AgentsFlowModel {
         confirmingRemoval = true
     }
 
-    var selectedCount: Int { selection.filter { sizeByID[$0] != nil }.count }
-
-    var selectedSize: Int64 { selection.reduce(0) { $0 + (sizeByID[$1] ?? 0) } }
-
     var canRemove: Bool { selectedCount > 0 }
 
     /// Quantas pastas de build a confirmação nomeia.
@@ -185,7 +212,7 @@ final class AgentsFlowModel {
     var selectedBuildFolders: (names: [String], more: Int) {
         guard let report else { return ([], 0) }
         var names: [String] = []
-        for e in report.worktrees {
+        for e in report.worktrees where !(e.wholeID.map(selection.contains) ?? false) {
             let root = e.worktree.url.path
             for item in e.items where item.name != "node_modules" && selection.contains(item.url.path) {
                 let path = item.url.path
@@ -206,22 +233,27 @@ final class AgentsFlowModel {
     func confirmRemoval() {
         confirmingRemoval = false
         guard canRemove, let report else { return }
+        let mode = removalMode
         let targets = report.targets(for: selection)
         managerOpen = false
         phase = .removing
         task = Task {
+            var repositories = Set<String>()
             var removed = Set<String>(), failed: [String: String] = [:], freed: Int64 = 0
-            let results = await remover.remove(targets)
+            let results = await remover.remove(targets, mode: mode)
             for t in targets {
                 switch results[t.id] ?? .failure(.cancelled) {
-                case .success: removed.insert(t.id); freed += t.size
+                case .success:
+                    removed.insert(t.id)
+                    freed += t.size
+                    if case .worktree(let wt, _) = t.kind, let repo = wt.repo { repositories.insert(repo.path) }
                 case .failure(let e): failed[t.id] = e.reason
                 }
             }
             // Fora da lista o que saiu (na simulação também, para o fluxo seguir igual).
             self.report = report.removing(removed)
-            selection.subtract(removed)
-            phase = .done(Outcome(removed: removed.count, freed: freed, failed: failed))
+            selection = selection.subtracting(removed).intersection(knownIDs)
+            phase = .done(Outcome(removed: removed.count, freed: freed, failed: failed, mode: mode, repositories: repositories.sorted()))
         }
     }
 
@@ -243,6 +275,9 @@ enum AgentsEnvironment {
     static func makeModel() -> AgentsFlowModel {
         #if DEBUG
         let dryRun = ProcessInfo.processInfo.environment["CYM_DRY_RUN"] != "0"
+        if ProcessInfo.processInfo.environment["CYM_AGENTS_DEMO"] == "1" {
+            return AgentsFlowModel(scan: AgentsDemoScan(), remover: AgentsRemover(dryRun: true, log: .standard), dryRun: true)
+        }
         #else
         let dryRun = false
         #endif

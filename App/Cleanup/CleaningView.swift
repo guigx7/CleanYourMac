@@ -10,6 +10,10 @@ enum FailureText {
         if r == "in use" { return "reason.inUse" }
         if r == "timed out" { return "reason.timedOut" }
         if r == "item changed" { return "reason.changed" }
+        if r == "worktree in use" { return "reason.worktree.inUse" }
+        if r == "worktree has pending work" { return "reason.worktree.pending" }
+        if r == "worktree not finished" { return "reason.worktree.notFinished" }
+        if r.hasPrefix("partial: left") { return "reason.partial" }
         if r == "open settings" { return "reason.openSettings" }
         if r.hasPrefix("kept:") { return "reason.kept" }
         if r.hasPrefix("signature") { return "reason.signature" }

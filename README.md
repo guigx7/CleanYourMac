@@ -73,14 +73,20 @@ Checking every copy in a group asks for confirmation. Files go to the Trash, pho
 
 ### AI Agents
 Gets back the space AI coding agents leave behind:
-- **Worktrees:** in linked git worktrees (`git worktree add`), sends only `node_modules` and build
+- **Finished worktrees:** tells you which linked worktrees are done and why: nothing uncommitted, the work already in a main
+  branch (squash merges included), unused for 7 days and no terminal, server or agent open in them. After you review them,
+  the whole folder can go. Files git ignores, like `.env`, are flagged when they exist only there. It works offline, with
+  any remote, as of your last `git fetch`.
+- **node_modules and builds:** in linked git worktrees (`git worktree add`), sends only `node_modules` and build
   folders to the Trash. Build folders count only if git ignores them, they hold nothing tracked and
   there's a "producer" next to them (`package.json`, `Cargo.toml`, etc.). Worktrees touched in the
   last 24 hours are left out of the one-click clean.
 - **Sessions:** Claude Code, Codex and Gemini conversations older than 7 days, except those of
   agents still running.
+- **Two ways to remove:** move to the Trash (always the default) or delete permanently, chosen at the confirmation.
 
-Memory, settings and history are never touched. Worktrees, branches and code are never deleted.
+Memory, settings and history are never touched. Branches and commits are never deleted, and a worktree with pending work
+never goes whole.
 
 ### And also
 - Every cleanup writes a log to `~/Library/Logs/CleanYourMac/`.
@@ -120,7 +126,7 @@ shows up. To remove it, turn it off in Login Items & Extensions.
 > [!WARNING]
 > In **Cleanup**, removal is **permanent** (items don't go to the Trash). Everywhere else
 > (Applications, Performance, Space Lens, My Clutter, AI Agents), items go to the Trash and photos
-> to Recently Deleted. Review before you confirm.
+> to Recently Deleted. In AI Agents you can also choose **Delete permanently**. Review before you confirm.
 
 ## Install
 
@@ -200,6 +206,7 @@ version.
 - [x] **v0.4 Space Lens:** bubble map of the disk or a folder, review and move to the Trash
 - [x] **v0.5 My Clutter:** large and old files, duplicates, similar images and downloads
 - [x] **v0.6 AI Agents:** `node_modules` and build folders in git worktrees, old agent sessions
+- [x] **v0.7 Finished worktrees:** which ones are done and why, whole-folder removal, Trash or permanent
 - [ ] Updater, step 2: install apps from their own sites and from Homebrew, checking signatures
 - [ ] Developer ID signing and notarization
 

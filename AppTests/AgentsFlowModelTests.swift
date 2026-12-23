@@ -18,8 +18,10 @@ struct FakeAgentsScan: AgentsScanning {
 final class RecordingAgentsRemover: AgentsRemoving, @unchecked Sendable {
     private(set) var removed: [[String]] = []
     var failing: Set<String> = []
-    func remove(_ targets: [AgentsTarget]) async -> [String: Result<Void, CleanFailure>] {
+    private(set) var modes: [RemovalMode] = []
+    func remove(_ targets: [AgentsTarget], mode: RemovalMode) async -> [String: Result<Void, CleanFailure>] {
         removed.append(targets.map(\.id))
+        modes.append(mode)
         return Dictionary(uniqueKeysWithValues: targets.map {
             ($0.id, failing.contains($0.id) ? .failure(CleanFailure(reason: "denied")) : .success(()))
         })
@@ -198,5 +200,76 @@ struct AgentsSetup {
         #expect(list.more == 2)
         m.toggle(items[1].url.path)
         #expect(m.selectedBuildFolders.names.count == 8 && m.selectedBuildFolders.more == 1)
+    }
+
+    // MARK: - Encerradas
+
+    static func finished(_ name: String, only: [String] = []) -> WorktreeEntry {
+        let wt = AgentsSetup.home.appendingPathComponent("wt/\(name)")
+        let item = RebuildableItem(url: wt.appendingPathComponent("node_modules"), worktree: wt, name: "node_modules", size: 100, modified: AgentsSetup.now)
+        let inspection = WorktreeInspection(status: .finished, reasons: [.merged(base: "origin/main")], head: "abc",
+                                            uniqueFiles: only.map { UniqueFile(path: $0, size: 1, modified: nil, hasCopyInMain: false) },
+                                            lastActivity: AgentsSetup.now, lastFetch: nil)
+        return WorktreeEntry(worktree: Worktree(url: wt, repo: URL(fileURLWithPath: "/u/repo"), branch: name, isOrphan: false), items: [item],
+                             lastActivity: nil, isRecent: false, inspection: inspection, totalSize: 250)
+    }
+
+    private var finishedReport: AgentsReport {
+        AgentsReport(home: AgentsSetup.home, worktrees: [Self.finished("a"), Self.finished("b", only: [".env"])],
+                     sessions: [AgentsSetup.session("s1", 10)], buildFoldersSkipped: false)
+    }
+
+    @Test func finishedTileOpensFilteredWithoutSelecting() async {
+        let m = await AgentsSetup(report: finishedReport).scanned()
+        m.openFinished()
+        #expect(m.managerOpen && m.section == .worktrees && m.statusFilter == .finished && m.selection.isEmpty)
+        // "Marcar Encerradas" pula a que tem arquivo que só existe nela.
+        m.selectFinished()
+        #expect(m.selection == ["worktree:/u/wt/a"] && m.selectedSize == 250)
+        // Revisar o cartão de node_modules não filtra nem marca pasta inteira.
+        m.clearSelection()
+        m.openManager(.worktrees, autoselect: true)
+        #expect(m.statusFilter == nil && m.selection == ["/u/wt/a/node_modules", "/u/wt/b/node_modules"])
+    }
+
+    @Test func wholeWorktreeCountsOnce() async {
+        let m = await AgentsSetup(report: finishedReport).scanned()
+        m.setAll(["worktree:/u/wt/a", "/u/wt/a/node_modules", "s1"], selected: true)
+        #expect(m.selectedCount == 2 && m.selectedSize == 260 && m.selectedWorktrees.count == 1)
+    }
+
+    @Test func modeGoesBackToTrashAndReachesTheRemover() async {
+        let s = AgentsSetup(report: finishedReport)
+        let m = await s.scanned()
+        m.setAll(["worktree:/u/wt/a", "/u/wt/a/node_modules"], selected: true)
+        m.requestRemoval()
+        #expect(m.removalMode == .trash)
+        m.removalMode = .permanent
+        m.confirmingRemoval = false
+        m.requestRemoval()
+        #expect(m.removalMode == .trash)
+        m.removalMode = .permanent
+        m.confirmRemoval()
+        while m.phase == .removing { await Task.yield() }
+        #expect(s.remover.modes == [.permanent] && s.remover.removed == [["worktree:/u/wt/a"]])
+        guard case .done(let o) = m.phase else { Issue.record("deveria concluir"); return }
+        #expect(o.mode == .permanent && o.repositories == ["/u/repo"] && o.freed == 250)
+        #expect(m.selection.isEmpty && m.report?.worktrees.map(\.worktree.branch) == ["b"])
+        #expect(AgentsPruneHint.command(["/u/repo a"]) == "git -C '/u/repo a' worktree prune")
+        #expect(AgentsPruneHint.command(["/u/o'b"]).contains("'/u/o'\\''b'"))
+    }
+
+    /// Todo estado e motivo tem texto nas duas línguas.
+    @Test func everyStatusAndReasonHasText() throws {
+        let tsv = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("App/Resources/Strings.tsv"), encoding: .utf8)
+        let keys = Set(tsv.split(separator: "\n").compactMap { $0.split(separator: "\t").first.map(String.init) })
+        for s in WorktreeStatus.allCases { #expect(keys.contains("agents.status.\(s.rawValue)") && keys.contains("agents.status.\(s.rawValue).help")) }
+        let plain: [WorktreeReason] = [.recentActivity, .openProcess, .operationInProgress, .merged(base: ""), .sameContent(base: ""), .notMerged, .noBase,
+                                       .isBase(""), .locked, .submodules, .nestedRepository, .hiddenChanges, .detachedOnly, .tooRecent, .unverified]
+        for r in plain { #expect(keys.contains("agents.reason.\(r.code)"), "\(r.code)") }
+        for r in [WorktreeReason.changes(1), .localCommits(1)] {
+            #expect(keys.contains("agents.reason.\(r.code).one") && keys.contains("agents.reason.\(r.code).other"))
+        }
     }
 }

@@ -171,6 +171,23 @@
         }
       }
     },
+    "agents.action.delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Permanently"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar Permanentemente"
+          }
+        }
+      }
+    },
     "agents.action.remove": {
       "extractionState": "manual",
       "localizations": {
@@ -184,6 +201,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remover"
+          }
+        }
+      }
+    },
+    "agents.action.trash": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to Trash"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para o Lixo"
           }
         }
       }
@@ -211,13 +245,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "node_modules and builds in worktrees"
+            "value": "Finished worktrees, node_modules and builds"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "node_modules e builds nas worktrees"
+            "value": "Worktrees encerradas, node_modules e builds"
           }
         }
       }
@@ -290,6 +324,40 @@
         }
       }
     },
+    "agents.confirm.fetch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compared with the remote as of the last git fetch:"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparado com o remoto até o último git fetch:"
+          }
+        }
+      }
+    },
+    "agents.confirm.fetch.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unknown"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "desconhecido"
+          }
+        }
+      }
+    },
     "agents.confirm.inUse": {
       "extractionState": "manual",
       "localizations": {
@@ -303,6 +371,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inclui worktrees em uso (mudadas nas últimas 24 horas ou com um agente aberto). As pastas delas ficam se ainda houver um agente lá."
+          }
+        }
+      }
+    },
+    "agents.confirm.onlyHere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git ignores these items, so the branch won't bring them back:"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O git ignora estes itens, então a branch não os traz de volta:"
+          }
+        }
+      }
+    },
+    "agents.confirm.onlyHere.permanent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These items will be lost for good; git doesn't keep them:"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estes itens serão perdidos de vez; o git não os guarda:"
+          }
+        }
+      }
+    },
+    "agents.confirm.permanent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted right away and can't be undone. The space comes back immediately."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apaga na hora e não dá para desfazer. O espaço volta imediatamente."
           }
         }
       }
@@ -375,6 +494,40 @@
         }
       }
     },
+    "agents.confirm.worktrees.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d whole worktree goes. Its branch and commits stay in the repository."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sai %d worktree inteira. A branch e os commits dela ficam no repositório."
+          }
+        }
+      }
+    },
+    "agents.confirm.worktrees.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d whole worktrees go. Their branches and commits stay in the repository."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saem %d worktrees inteiras. As branches e os commits delas ficam no repositório."
+          }
+        }
+      }
+    },
     "agents.date.modified": {
       "extractionState": "manual",
       "localizations": {
@@ -422,6 +575,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Simulação: %d itens (%@) iriam para o Lixo. Nada foi alterado."
+          }
+        }
+      }
+    },
+    "agents.done.dryRun.permanent.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulation: %d item (%@) would be deleted. Nothing was changed."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulação: %d item (%@) seria apagado. Nada foi alterado."
+          }
+        }
+      }
+    },
+    "agents.done.dryRun.permanent.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulation: %d items (%@) would be deleted. Nothing was changed."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulação: %d itens (%@) seriam apagados. Nada foi alterado."
           }
         }
       }
@@ -494,6 +681,40 @@
         }
       }
     },
+    "agents.done.summary.permanent.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d item deleted (%@ freed)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d item apagado (%@ liberados)."
+          }
+        }
+      }
+    },
+    "agents.done.summary.permanent.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d items deleted (%@ freed)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d itens apagados (%@ liberados)."
+          }
+        }
+      }
+    },
     "agents.done.title": {
       "extractionState": "manual",
       "localizations": {
@@ -545,19 +766,87 @@
         }
       }
     },
+    "agents.filter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado"
+          }
+        }
+      }
+    },
+    "agents.filter.all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas"
+          }
+        }
+      }
+    },
+    "agents.finished.select": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select Finished"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar Encerradas"
+          }
+        }
+      }
+    },
+    "agents.finished.selectHelp": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaves out the ones with ignored files that exist only there."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixa de fora as que têm arquivos ignorados que só existem nelas."
+          }
+        }
+      }
+    },
     "agents.intro.safety": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only node_modules and build folders that git ignores and that sit next to the tool that makes them (package.json, Cargo.toml…) leave. Tracked files, commits and uncommitted changes stay."
+            "value": "Only finished worktrees can be removed whole, after you review them. Branches and commits always stay."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Só saem node_modules e pastas de build que o git ignora e que estão ao lado da ferramenta que as cria (package.json, Cargo.toml…). Arquivos versionados, commits e alterações sem commit ficam."
+            "value": "Só worktrees encerradas podem sair inteiras, depois da sua revisão. Branches e commits sempre ficam."
           }
         }
       }
@@ -568,13 +857,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get back the space your coding agents leave behind: folders that rebuild themselves in idle worktrees and conversations older than 7 days."
+            "value": "See which worktrees are finished and get back the space your coding agents leave behind."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recupere o espaço que os agentes de programação deixam para trás: pastas que se recriam sozinhas em worktrees paradas e conversas com mais de 7 dias."
+            "value": "Veja quais worktrees já terminaram e recupere o espaço que os agentes de programação deixam para trás."
           }
         }
       }
@@ -609,6 +898,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gerenciador de Agentes de IA"
+          }
+        }
+      }
+    },
+    "agents.mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removal"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remoção"
+          }
+        }
+      }
+    },
+    "agents.mode.permanent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete permanently"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar permanentemente"
+          }
+        }
+      }
+    },
+    "agents.mode.trash": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move to the Trash"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover para o Lixo"
           }
         }
       }
@@ -664,6 +1004,40 @@
         }
       }
     },
+    "agents.onlyHere.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d ignored item exists only here"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d item ignorado só existe aqui"
+          }
+        }
+      }
+    },
+    "agents.onlyHere.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d ignored items exist only here"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d itens ignorados só existem aqui"
+          }
+        }
+      }
+    },
     "agents.project.hash": {
       "extractionState": "manual",
       "localizations": {
@@ -677,6 +1051,414 @@
           "stringUnit": {
             "state": "translated",
             "value": "Projeto %@"
+          }
+        }
+      }
+    },
+    "agents.prune.copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiado"
+          }
+        }
+      }
+    },
+    "agents.prune.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Command"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar Comando"
+          }
+        }
+      }
+    },
+    "agents.prune.permanent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git still has these worktrees registered. To delete their branches, run git worktree prune first."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O git ainda guarda o registro destas worktrees. Para apagar as branches, rode antes git worktree prune."
+          }
+        }
+      }
+    },
+    "agents.prune.trash": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git still has these worktrees registered, so they work again if you put them back. To delete their branches, empty the Trash first and then run git worktree prune."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O git ainda guarda o registro destas worktrees, e por isso elas voltam a funcionar se você as restaurar. Para apagar as branches, esvazie o Lixo e só depois rode git worktree prune."
+          }
+        }
+      }
+    },
+    "agents.reason.changes.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d uncommitted change"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d alteração sem commit"
+          }
+        }
+      }
+    },
+    "agents.reason.changes.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d uncommitted changes"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d alterações sem commit"
+          }
+        }
+      }
+    },
+    "agents.reason.detachedOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "has commits no branch points to"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tem commits que nenhuma branch guarda"
+          }
+        }
+      }
+    },
+    "agents.reason.hiddenChanges": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "has files git was told to ignore changes in"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tem arquivos cujas mudanças o git foi instruído a ignorar"
+          }
+        }
+      }
+    },
+    "agents.reason.isBase": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this is the %@ branch"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "é a própria branch %@"
+          }
+        }
+      }
+    },
+    "agents.reason.localCommits.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d commit not on the remote"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d commit fora do remoto"
+          }
+        }
+      }
+    },
+    "agents.reason.localCommits.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d commits not on the remote"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d commits fora do remoto"
+          }
+        }
+      }
+    },
+    "agents.reason.locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "locked with git worktree lock"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "travada com git worktree lock"
+          }
+        }
+      }
+    },
+    "agents.reason.merged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "already in %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "já está em %@"
+          }
+        }
+      }
+    },
+    "agents.reason.nestedRepository": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "has another repository inside"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tem outro repositório dentro"
+          }
+        }
+      }
+    },
+    "agents.reason.noBase": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no remote or main branch to compare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "sem remoto ou branch principal para comparar"
+          }
+        }
+      }
+    },
+    "agents.reason.notMerged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "not in a main branch yet"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ainda não está numa branch principal"
+          }
+        }
+      }
+    },
+    "agents.reason.openProcess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "open in a terminal, server or agent"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aberta num terminal, servidor ou agente"
+          }
+        }
+      }
+    },
+    "agents.reason.operationInProgress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "merge or rebase in progress"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "merge ou rebase pela metade"
+          }
+        }
+      }
+    },
+    "agents.reason.recentActivity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "changed in the last 24 hours or has an agent working"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mudou nas últimas 24 horas ou tem um agente trabalhando"
+          }
+        }
+      }
+    },
+    "agents.reason.sameContent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "same content already in %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "o mesmo conteúdo já está em %@"
+          }
+        }
+      }
+    },
+    "agents.reason.submodules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "has submodules"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tem submódulos"
+          }
+        }
+      }
+    },
+    "agents.reason.tooRecent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "used in the last 7 days"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "usada nos últimos 7 dias"
+          }
+        }
+      }
+    },
+    "agents.reason.unverified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "couldn't check everything"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "não deu para conferir tudo"
+          }
+        }
+      }
+    },
+    "agents.removing.permanent.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleting items…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagando itens…"
           }
         }
       }
@@ -755,13 +1537,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Folders that rebuild themselves and old conversations. Tracked files and commits stay."
+            "value": "Finished worktrees, folders that rebuild themselves and old conversations. Branches and commits stay."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pastas que se recriam sozinhas e conversas antigas. Os arquivos versionados e os commits ficam."
+            "value": "Worktrees encerradas, pastas que se recriam sozinhas e conversas antigas. As branches e os commits ficam."
           }
         }
       }
@@ -772,13 +1554,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Measuring node_modules and build folders"
+            "value": "Checking each worktree and measuring its folders"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Medindo node_modules e pastas de build"
+            "value": "Conferindo cada worktree e medindo as pastas"
           }
         }
       }
@@ -891,13 +1673,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rebuildable folders in linked worktrees. The worktrees, branches and changes stay."
+            "value": "Finished worktrees can go whole. From the others, only rebuildable folders. Branches and commits stay."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pastas recriáveis das worktrees ligadas. As worktrees, as branches e as alterações ficam."
+            "value": "As encerradas podem sair inteiras. Das outras, só as pastas recriáveis. As branches e os commits ficam."
           }
         }
       }
@@ -932,6 +1714,193 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restos de sessões apagadas"
+          }
+        }
+      }
+    },
+    "agents.status.finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "finished"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "encerrada"
+          }
+        }
+      }
+    },
+    "agents.status.finished.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everything in it is already in a main branch. It can be removed whole."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tudo nela já está numa branch principal. Pode sair inteira."
+          }
+        }
+      }
+    },
+    "agents.status.idle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "idle"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "parada"
+          }
+        }
+      }
+    },
+    "agents.status.idle.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nobody is using it, but it isn't certain that the work is done."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém está usando, mas não dá para garantir que o trabalho terminou."
+          }
+        }
+      }
+    },
+    "agents.status.inUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in use"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "em uso"
+          }
+        }
+      }
+    },
+    "agents.status.inUse.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changed in the last 24 hours, or a terminal, server or agent is open in it."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mudou nas últimas 24 horas, ou há um terminal, servidor ou agente aberto nela."
+          }
+        }
+      }
+    },
+    "agents.status.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pending work"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "com trabalho pendente"
+          }
+        }
+      }
+    },
+    "agents.status.pending.help": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Has work that may exist only here. It can't be removed whole."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tem trabalho que pode existir só aqui. Não pode sair inteira."
+          }
+        }
+      }
+    },
+    "agents.tile.finished.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ in whole folders. The work is already in the main branches and nobody has touched them for 7 days."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ em pastas inteiras. O trabalho já está nas branches principais e ninguém mexe nelas há 7 dias."
+          }
+        }
+      }
+    },
+    "agents.tile.finished.title.one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d finished worktree"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d worktree encerrada"
+          }
+        }
+      }
+    },
+    "agents.tile.finished.title.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d finished worktrees"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d worktrees encerradas"
           }
         }
       }
@@ -1010,13 +1979,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "node_modules and builds in %d idle worktree"
+            "value": "node_modules and builds in %d unused worktree"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "node_modules e builds em %d worktree parada"
+            "value": "node_modules e builds em %d worktree sem uso"
           }
         }
       }
@@ -1027,13 +1996,47 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "node_modules and builds in %d idle worktrees"
+            "value": "node_modules and builds in %d unused worktrees"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "node_modules e builds em %d worktrees paradas"
+            "value": "node_modules e builds em %d worktrees sem uso"
+          }
+        }
+      }
+    },
+    "agents.unique.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "same file in the main project"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "há cópia no projeto principal"
+          }
+        }
+      }
+    },
+    "agents.unique.only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "only here"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "só existe aqui"
           }
         }
       }
@@ -1068,6 +2071,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Este agente guarda as conversas num formato que o CleanYourMac ainda não limpa com segurança."
+          }
+        }
+      }
+    },
+    "agents.whole.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole folder; the branch stays"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasta inteira; a branch fica"
           }
         }
       }
@@ -10337,6 +11357,23 @@
         }
       }
     },
+    "reason.partial": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped halfway: part of the folder is still on disk. See the log."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parou no meio: parte da pasta ainda está no disco. Veja o registro."
+          }
+        }
+      }
+    },
     "reason.permission": {
       "extractionState": "manual",
       "localizations": {
@@ -10401,6 +11438,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erro desconhecido."
+          }
+        }
+      }
+    },
+    "reason.worktree.inUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Someone is using this worktree now; nothing was touched."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguém está usando esta worktree agora; nada foi alterado."
+          }
+        }
+      }
+    },
+    "reason.worktree.notFinished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It no longer counts as finished; nothing was touched. Scan again."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ela não conta mais como encerrada; nada foi alterado. Analise de novo."
+          }
+        }
+      }
+    },
+    "reason.worktree.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It has work that isn't saved elsewhere; nothing was touched."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ela tem trabalho que não está salvo em outro lugar; nada foi alterado."
           }
         }
       }

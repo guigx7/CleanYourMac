@@ -5,16 +5,18 @@ extension AgentsTile {
     /// Seção que o botão Revisar abre.
     var section: AgentsFlowModel.Section {
         switch kind {
-        case .worktrees: .worktrees
+        case .finishedWorktrees, .worktrees: .worktrees
         case .sessions: .sessions
         }
     }
 
-    var symbol: String { section.symbol }
+    var symbol: String { kind == .finishedWorktrees ? "checkmark.circle.fill" : section.symbol }
 
     func title(locale: Locale) -> String {
         let plural = count == 1 ? ".one" : ".other"
         switch kind {
+        case .finishedWorktrees:
+            return String(format: NSLocalizedString("agents.tile.finished.title" + plural, comment: ""), count)
         case .worktrees:
             return String(format: NSLocalizedString("agents.tile.worktrees.title" + plural, comment: ""), count)
         case .sessions(let agent):
@@ -23,7 +25,7 @@ extension AgentsTile {
     }
 
     func detail(locale: Locale) -> String {
-        let key = section == .worktrees ? "agents.tile.worktrees.detail" : "agents.tile.sessions.detail"
+        let key = kind == .finishedWorktrees ? "agents.tile.finished.detail" : section == .worktrees ? "agents.tile.worktrees.detail" : "agents.tile.sessions.detail"
         return String(format: NSLocalizedString(key, comment: ""), SizeFormatter.string(size, locale: locale))
     }
 }
@@ -123,12 +125,19 @@ struct AgentsResultsView: View {
                 Spacer(minLength: 16)
                 HStack(spacing: 10) {
                     Spacer()
-                    Button("results.action.review") { model.openManager(tile.section, autoselect: true) }
-                        .buttonStyle(GlassButtonStyle(size: .large))
-                        .fixedSize()
-                    Button("results.action.clean") { model.cleanTile(tile) }
-                        .buttonStyle(GlassButtonStyle(prominent: true, size: .large))
-                        .fixedSize()
+                    if tile.kind == .finishedWorktrees {
+                        // Pasta inteira nunca sai em um clique: só depois da revisão.
+                        Button("results.action.review") { model.openFinished() }
+                            .buttonStyle(GlassButtonStyle(prominent: true, size: .large))
+                            .fixedSize()
+                    } else {
+                        Button("results.action.review") { model.openManager(tile.section, autoselect: true) }
+                            .buttonStyle(GlassButtonStyle(size: .large))
+                            .fixedSize()
+                        Button("results.action.clean") { model.cleanTile(tile) }
+                            .buttonStyle(GlassButtonStyle(prominent: true, size: .large))
+                            .fixedSize()
+                    }
                 }
             }
         }

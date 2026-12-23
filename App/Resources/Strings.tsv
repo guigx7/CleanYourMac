@@ -677,13 +677,13 @@ clutter.confirm.trash	Files go to the Trash; you can put them back from there.	O
 clutter.confirm.photos	Photos go to Recently Deleted in Photos, after the system asks you to confirm.	As fotos vão para Apagados Recentemente no Fotos, depois da confirmação do sistema.
 clutter.confirm.dryRun	Simulation mode: nothing will be changed.	Modo de simulação: nada será alterado.
 agents.intro.title	AI Agents	Agentes de IA
-agents.intro.subtitle	Get back the space your coding agents leave behind: folders that rebuild themselves in idle worktrees and conversations older than 7 days.	Recupere o espaço que os agentes de programação deixam para trás: pastas que se recriam sozinhas em worktrees paradas e conversas com mais de 7 dias.
-agents.category.worktrees	node_modules and builds in worktrees	node_modules e builds nas worktrees
+agents.intro.subtitle	See which worktrees are finished and get back the space your coding agents leave behind.	Veja quais worktrees já terminaram e recupere o espaço que os agentes de programação deixam para trás.
+agents.category.worktrees	Finished worktrees, node_modules and builds	Worktrees encerradas, node_modules e builds
 agents.category.sessions	Sessions older than 7 days	Sessões com mais de 7 dias
-agents.intro.safety	Only node_modules and build folders that git ignores and that sit next to the tool that makes them (package.json, Cargo.toml…) leave. Tracked files, commits and uncommitted changes stay.	Só saem node_modules e pastas de build que o git ignora e que estão ao lado da ferramenta que as cria (package.json, Cargo.toml…). Arquivos versionados, commits e alterações sem commit ficam.
+agents.intro.safety	Only finished worktrees can be removed whole, after you review them. Branches and commits always stay.	Só worktrees encerradas podem sair inteiras, depois da sua revisão. Branches e commits sempre ficam.
 agents.scan.title	Looking at your agents…	Olhando os agentes…
 agents.scan.step.worktrees	Finding your repositories’ worktrees	Procurando as worktrees dos repositórios
-agents.scan.step.folders	Measuring node_modules and build folders	Medindo node_modules e pastas de build
+agents.scan.step.folders	Checking each worktree and measuring its folders	Conferindo cada worktree e medindo as pastas
 agents.scan.step.sessions	Looking for old agent sessions	Procurando sessões antigas dos agentes
 agents.nothing.title	Nothing left behind	Nada esquecido
 agents.nothing.message	No folders in idle worktrees and no sessions older than 7 days were found.	Não achamos pastas em worktrees paradas nem sessões com mais de 7 dias.
@@ -697,11 +697,11 @@ agents.done.dryRun.other	Simulation: %d items (%@) would go to the Trash. Nothin
 agents.done.trash	The space comes back when you empty the Trash.	O espaço volta ao esvaziar o Lixo.
 agents.done.reviewMore	Review More Items	Revisar Mais Itens
 agents.results.header	Found %@ you can free up.	Encontramos %@ para liberar.
-agents.results.subtitle	Folders that rebuild themselves and old conversations. Tracked files and commits stay.	Pastas que se recriam sozinhas e conversas antigas. Os arquivos versionados e os commits ficam.
+agents.results.subtitle	Finished worktrees, folders that rebuild themselves and old conversations. Branches and commits stay.	Worktrees encerradas, pastas que se recriam sozinhas e conversas antigas. As branches e os commits ficam.
 agents.results.reviewAll	Review All Items	Revisar Todos os Itens
 agents.noGit	Only node_modules: install the Xcode Command Line Tools to include build folders.	Só node_modules: instale as ferramentas de linha de comando do Xcode para incluir as pastas de build.
-agents.tile.worktrees.title.one	node_modules and builds in %d idle worktree	node_modules e builds em %d worktree parada
-agents.tile.worktrees.title.other	node_modules and builds in %d idle worktrees	node_modules e builds em %d worktrees paradas
+agents.tile.worktrees.title.one	node_modules and builds in %d unused worktree	node_modules e builds em %d worktree sem uso
+agents.tile.worktrees.title.other	node_modules and builds in %d unused worktrees	node_modules e builds em %d worktrees sem uso
 agents.tile.worktrees.detail	%@ that an install or a build brings back. Worktrees in use stay out.	%@ que uma instalação ou um build trazem de volta. Worktrees em uso ficam de fora.
 agents.tile.sessions.title.one	%d %@ session older than 7 days	%d sessão do %@ com mais de 7 dias
 agents.tile.sessions.title.other	%d %@ sessions older than 7 days	%d sessões do %@ com mais de 7 dias
@@ -709,7 +709,7 @@ agents.tile.sessions.detail	%@ in old conversations. Once removed, they can’t 
 agents.manager.title	AI Agents Manager	Gerenciador de Agentes de IA
 agents.action.remove	Remove	Remover
 agents.section.worktrees	Worktrees	Worktrees
-agents.section.worktrees.description	Rebuildable folders in linked worktrees. The worktrees, branches and changes stay.	Pastas recriáveis das worktrees ligadas. As worktrees, as branches e as alterações ficam.
+agents.section.worktrees.description	Finished worktrees can go whole. From the others, only rebuildable folders. Branches and commits stay.	As encerradas podem sair inteiras. Das outras, só as pastas recriáveis. As branches e os commits ficam.
 agents.section.sessions	Sessions	Sessões
 agents.section.sessions.description	Agent conversations untouched for over 7 days. Memory, history and settings stay.	Conversas dos agentes paradas há mais de 7 dias. Memória, histórico e ajustes ficam.
 agents.worktree.inUse	in use	em uso
@@ -735,3 +735,67 @@ agents.confirm.buildFolders	Besides node_modules, these folders go too:	Além de
 agents.confirm.buildFolders.more	and %d more	e mais %d
 agents.confirm.dryRun	Simulation mode: nothing will be changed.	Modo de simulação: nada será alterado.
 agents.confirm.inUse	Includes worktrees in use (changed in the last 24 hours or with an agent open). Their folders stay if an agent is still there.	Inclui worktrees em uso (mudadas nas últimas 24 horas ou com um agente aberto). As pastas delas ficam se ainda houver um agente lá.
+agents.tile.finished.title.one	%d finished worktree	%d worktree encerrada
+agents.tile.finished.title.other	%d finished worktrees	%d worktrees encerradas
+agents.tile.finished.detail	%@ in whole folders. The work is already in the main branches and nobody has touched them for 7 days.	%@ em pastas inteiras. O trabalho já está nas branches principais e ninguém mexe nelas há 7 dias.
+agents.status.inUse	in use	em uso
+agents.status.pending	pending work	com trabalho pendente
+agents.status.finished	finished	encerrada
+agents.status.idle	idle	parada
+agents.status.inUse.help	Changed in the last 24 hours, or a terminal, server or agent is open in it.	Mudou nas últimas 24 horas, ou há um terminal, servidor ou agente aberto nela.
+agents.status.pending.help	Has work that may exist only here. It can't be removed whole.	Tem trabalho que pode existir só aqui. Não pode sair inteira.
+agents.status.finished.help	Everything in it is already in a main branch. It can be removed whole.	Tudo nela já está numa branch principal. Pode sair inteira.
+agents.status.idle.help	Nobody is using it, but it isn't certain that the work is done.	Ninguém está usando, mas não dá para garantir que o trabalho terminou.
+agents.reason.recentActivity	changed in the last 24 hours or has an agent working	mudou nas últimas 24 horas ou tem um agente trabalhando
+agents.reason.openProcess	open in a terminal, server or agent	aberta num terminal, servidor ou agente
+agents.reason.changes.one	%d uncommitted change	%d alteração sem commit
+agents.reason.changes.other	%d uncommitted changes	%d alterações sem commit
+agents.reason.localCommits.one	%d commit not on the remote	%d commit fora do remoto
+agents.reason.localCommits.other	%d commits not on the remote	%d commits fora do remoto
+agents.reason.operationInProgress	merge or rebase in progress	merge ou rebase pela metade
+agents.reason.merged	already in %@	já está em %@
+agents.reason.sameContent	same content already in %@	o mesmo conteúdo já está em %@
+agents.reason.notMerged	not in a main branch yet	ainda não está numa branch principal
+agents.reason.noBase	no remote or main branch to compare	sem remoto ou branch principal para comparar
+agents.reason.isBase	this is the %@ branch	é a própria branch %@
+agents.reason.locked	locked with git worktree lock	travada com git worktree lock
+agents.reason.submodules	has submodules	tem submódulos
+agents.reason.nestedRepository	has another repository inside	tem outro repositório dentro
+agents.reason.hiddenChanges	has files git was told to ignore changes in	tem arquivos cujas mudanças o git foi instruído a ignorar
+agents.reason.detachedOnly	has commits no branch points to	tem commits que nenhuma branch guarda
+agents.reason.tooRecent	used in the last 7 days	usada nos últimos 7 dias
+agents.reason.unverified	couldn't check everything	não deu para conferir tudo
+agents.onlyHere.one	%d ignored item exists only here	%d item ignorado só existe aqui
+agents.onlyHere.other	%d ignored items exist only here	%d itens ignorados só existem aqui
+agents.unique.only	only here	só existe aqui
+agents.unique.copy	same file in the main project	há cópia no projeto principal
+agents.whole.subtitle	Whole folder; the branch stays	Pasta inteira; a branch fica
+agents.finished.select	Select Finished	Marcar Encerradas
+agents.finished.selectHelp	Leaves out the ones with ignored files that exist only there.	Deixa de fora as que têm arquivos ignorados que só existem nelas.
+agents.filter	Status	Estado
+agents.filter.all	All	Todas
+agents.mode	Removal	Remoção
+agents.mode.trash	Move to the Trash	Mover para o Lixo
+agents.mode.permanent	Delete permanently	Apagar permanentemente
+agents.action.trash	Move to Trash	Mover para o Lixo
+agents.action.delete	Delete Permanently	Apagar Permanentemente
+agents.confirm.permanent	Deleted right away and can't be undone. The space comes back immediately.	Apaga na hora e não dá para desfazer. O espaço volta imediatamente.
+agents.confirm.worktrees.one	%d whole worktree goes. Its branch and commits stay in the repository.	Sai %d worktree inteira. A branch e os commits dela ficam no repositório.
+agents.confirm.worktrees.other	%d whole worktrees go. Their branches and commits stay in the repository.	Saem %d worktrees inteiras. As branches e os commits delas ficam no repositório.
+agents.confirm.fetch	Compared with the remote as of the last git fetch:	Comparado com o remoto até o último git fetch:
+agents.confirm.fetch.unknown	unknown	desconhecido
+agents.confirm.onlyHere	Git ignores these items, so the branch won't bring them back:	O git ignora estes itens, então a branch não os traz de volta:
+agents.confirm.onlyHere.permanent	These items will be lost for good; git doesn't keep them:	Estes itens serão perdidos de vez; o git não os guarda:
+agents.removing.permanent.title	Deleting items…	Apagando itens…
+agents.done.summary.permanent.one	%d item deleted (%@ freed).	%d item apagado (%@ liberados).
+agents.done.summary.permanent.other	%d items deleted (%@ freed).	%d itens apagados (%@ liberados).
+agents.done.dryRun.permanent.one	Simulation: %d item (%@) would be deleted. Nothing was changed.	Simulação: %d item (%@) seria apagado. Nada foi alterado.
+agents.done.dryRun.permanent.other	Simulation: %d items (%@) would be deleted. Nothing was changed.	Simulação: %d itens (%@) seriam apagados. Nada foi alterado.
+agents.prune.trash	Git still has these worktrees registered, so they work again if you put them back. To delete their branches, empty the Trash first and then run git worktree prune.	O git ainda guarda o registro destas worktrees, e por isso elas voltam a funcionar se você as restaurar. Para apagar as branches, esvazie o Lixo e só depois rode git worktree prune.
+agents.prune.permanent	Git still has these worktrees registered. To delete their branches, run git worktree prune first.	O git ainda guarda o registro destas worktrees. Para apagar as branches, rode antes git worktree prune.
+agents.prune.copy	Copy Command	Copiar Comando
+agents.prune.copied	Copied	Copiado
+reason.worktree.inUse	Someone is using this worktree now; nothing was touched.	Alguém está usando esta worktree agora; nada foi alterado.
+reason.worktree.pending	It has work that isn't saved elsewhere; nothing was touched.	Ela tem trabalho que não está salvo em outro lugar; nada foi alterado.
+reason.worktree.notFinished	It no longer counts as finished; nothing was touched. Scan again.	Ela não conta mais como encerrada; nada foi alterado. Analise de novo.
+reason.partial	Stopped halfway: part of the folder is still on disk. See the log.	Parou no meio: parte da pasta ainda está no disco. Veja o registro.

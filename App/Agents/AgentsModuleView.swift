@@ -18,7 +18,7 @@ struct AgentsModuleView: View {
             case .nothingFound:
                 AgentsNothingFoundView(model: model).transition(.stage)
             case .removing:
-                AgentsRemovingView().transition(.stage)
+                AgentsRemovingView(mode: model.removalMode).transition(.stage)
             case .done(let outcome):
                 AgentsDoneView(model: model, outcome: outcome).transition(.stage)
             }
@@ -112,12 +112,14 @@ struct AgentsNothingFoundView: View {
 }
 
 struct AgentsRemovingView: View {
+    var mode: RemovalMode
+
     var body: some View {
         ModuleStage {
             ModuleArtwork(module: .agents, isAnimating: true)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
-                Text("agents.removing.title").font(Theme.display(34))
+                Text(mode == .trash ? "agents.removing.title" : "agents.removing.permanent.title").font(Theme.display(34))
                 ProgressView().controlSize(.small).tint(.white)
             }
         } action: {
@@ -144,9 +146,10 @@ struct AgentsDoneView: View {
                     .font(.system(size: 16))
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                if outcome.removed > 0 && !model.dryRun {
+                if outcome.removed > 0 && !model.dryRun && outcome.mode == .trash {
                     Text("agents.done.trash").font(.system(size: 14)).foregroundStyle(Theme.secondaryText)
                 }
+                if !outcome.repositories.isEmpty && !model.dryRun { AgentsPruneHint(outcome: outcome) }
                 if failed {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 6) {
@@ -167,11 +170,11 @@ struct AgentsDoneView: View {
                             .buttonStyle(GlassButtonStyle(prominent: true, size: .large))
                             .fixedSize()
                     }
-                    Button("apps.done.openTrash") {
+                    if outcome.mode == .trash { Button("apps.done.openTrash") {
                         NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
                     }
                     .buttonStyle(GlassButtonStyle(size: .large))
-                    .fixedSize()
+                    .fixedSize() }
                     Button("apps.done.log") { NSWorkspace.shared.open(CleanupLog.standard.directory) }
                         .buttonStyle(GlassButtonStyle(size: .large))
                         .fixedSize()
@@ -185,9 +188,37 @@ struct AgentsDoneView: View {
 
     private var summary: String {
         let size = SizeFormatter.string(outcome.freed, locale: locale)
-        let base = model.dryRun ? "agents.done.dryRun" : "agents.done.summary"
+        let base = (model.dryRun ? "agents.done.dryRun" : "agents.done.summary") + (outcome.mode == .permanent ? ".permanent" : "")
         let key = base + (outcome.removed == 1 ? ".one" : ".other")
         return String(format: NSLocalizedString(key, comment: ""), outcome.removed, size)
+    }
+}
+
+/// O git ainda guarda o registro das worktrees removidas inteiras: explica e oferece o comando que o limpa.
+struct AgentsPruneHint: View {
+    var outcome: AgentsFlowModel.Outcome
+    @State private var copied = false
+
+    static func command(_ repositories: [String]) -> String {
+        repositories.map { "git -C '" + $0.replacingOccurrences(of: "'", with: "'\\''") + "' worktree prune" }.joined(separator: "\n")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(outcome.mode == .trash ? "agents.prune.trash" : "agents.prune.permanent")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(Self.command(outcome.repositories), forType: .string)
+                copied = true
+            } label: {
+                Label(copied ? "agents.prune.copied" : "agents.prune.copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+            }
+            .buttonStyle(GlassButtonStyle())
+            .fixedSize()
+        }
     }
 }
 
@@ -216,8 +247,28 @@ enum AgentsText {
         return s.project.map { projectName($0, agent: s.agent) }
     }
 
+    static func status(_ status: WorktreeStatus) -> LocalizedStringKey { LocalizedStringKey.dynamic("agents.status.\(status.rawValue)") }
+
+    /// Motivos do estado numa frase: "já está em origin/develop · …".
+    static func reasons(_ reasons: [WorktreeReason]) -> String {
+        reasons.map { r in
+            switch r {
+            case .changes(let n), .localCommits(let n):
+                return String(format: NSLocalizedString("agents.reason.\(r.code)" + (n == 1 ? ".one" : ".other"), comment: ""), n)
+            default:
+                let text = NSLocalizedString("agents.reason.\(r.code)", comment: "")
+                return r.value.map { String(format: text, $0) } ?? text
+            }
+        }.joined(separator: " · ")
+    }
+
+    static func onlyHere(_ n: Int) -> String {
+        String(format: NSLocalizedString(n == 1 ? "agents.onlyHere.one" : "agents.onlyHere.other", comment: ""), n)
+    }
+
     /// Caminho abreviado com `~`, ou "Agente · id curto" para uma sessão (`<agente>:<sessão>`).
     static func targetName(_ id: String) -> String {
+        if id.hasPrefix("worktree:") { return targetName(String(id.dropFirst("worktree:".count))) }
         if id.hasPrefix("/") { return (id as NSString).abbreviatingWithTildeInPath }
         let parts = id.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return id }
@@ -226,7 +277,7 @@ enum AgentsText {
 }
 
 #if DEBUG
-/// `CYM_AGENTS_AUTO=scan|results|worktrees|sessions|done` leva o fluxo até a tela pedida (capturas). `done` passa pela
+/// `CYM_AGENTS_AUTO=scan|results|worktrees|finished|confirm|sessions|done` leva o fluxo até a tela pedida (capturas). `done` passa pela
 /// remoção, que no Debug é simulada (só `CYM_DRY_RUN=0` remove de verdade). `CYM_AGENTS_AUTOSELECT=1` marca os cartões
 /// da seção aberta.
 @MainActor
@@ -239,6 +290,15 @@ enum AgentsDebugAutomation {
         while model.phase == .scanning { try? await Task.sleep(for: .milliseconds(50)) }
         if let section = AgentsFlowModel.Section(rawValue: target) {
             model.openManager(section, autoselect: env["CYM_AGENTS_AUTOSELECT"] == "1")
+        }
+        if target == "finished" || target == "confirm" {
+            model.openFinished()
+            model.selectFinished()
+        }
+        if target == "confirm" {
+            model.setAll((model.report?.worktrees ?? []).compactMap(\.wholeID), selected: true)
+            model.requestRemoval()
+            if env["CYM_AGENTS_MODE"] == "permanent" { model.removalMode = .permanent }
         }
         if target == "done", model.dryRun, let tile = model.report?.tiles.first {
             model.cleanTile(tile)

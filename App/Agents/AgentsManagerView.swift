@@ -42,7 +42,7 @@ struct AgentsManagerView: View {
     private func size(of section: AgentsFlowModel.Section) -> Int64 {
         guard let r = model.report else { return 0 }
         switch section {
-        case .worktrees: return r.worktrees.flatMap(\.items).reduce(0) { $0 + $1.size }
+        case .worktrees: return r.worktrees.reduce(0) { $0 + $1.totalSize }
         case .sessions: return r.sessions.reduce(0) { $0 + $1.size }
         }
     }
@@ -113,11 +113,12 @@ struct AgentsWorktreesSection: View {
         let id: String
         let repo: URL?
         let entries: [WorktreeEntry]
-        var size: Int64 { entries.flatMap(\.items).reduce(0) { $0 + $1.size } }
+        var size: Int64 { entries.reduce(0) { $0 + $1.totalSize } }
     }
 
     private func matches(_ e: WorktreeEntry) -> Bool {
         let w = e.worktree
+        if let filter = model.statusFilter, e.inspection?.status != filter { return false }
         return [w.branch ?? "", w.url.path, w.repo?.lastPathComponent ?? ""].contains { ClutterSearch.matches($0, search) }
     }
 
@@ -126,14 +127,28 @@ struct AgentsWorktreesSection: View {
         return Dictionary(grouping: entries) { $0.worktree.repo?.path ?? "" }
             .map { key, list in
                 RepoGroup(id: key, repo: list[0].worktree.repo,
-                          entries: list.sorted { $0.items.reduce(0) { $0 + $1.size } > $1.items.reduce(0) { $0 + $1.size } })
+                          entries: list.sorted { $0.totalSize > $1.totalSize })
             }
             .sorted { ($0.repo == nil ? 1 : 0, -$0.size) < ($1.repo == nil ? 1 : 0, -$1.size) }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            ModuleSectionHeader(title: "agents.section.worktrees", description: "agents.section.worktrees.description") { EmptyView() }
+            ModuleSectionHeader(title: "agents.section.worktrees", description: "agents.section.worktrees.description") {
+                HStack(spacing: 10) {
+                    if !model.easyFinishedIDs.isEmpty {
+                        Button("agents.finished.select") { model.selectFinished() }.help(Text("agents.finished.selectHelp"))
+                    }
+                    Picker("agents.filter", selection: Binding(get: { model.statusFilter }, set: { model.statusFilter = $0 })) {
+                        Text("agents.filter.all").tag(WorktreeStatus?.none)
+                        ForEach(WorktreeStatus.allCases, id: \.self) { status in
+                            Text(AgentsText.status(status)).tag(Optional(status))
+                        }
+                    }
+                    .labelsHidden()
+                }
+                .fixedSize()
+            }
             if model.report?.buildFoldersSkipped == true {
                 Label("agents.noGit", systemImage: "exclamationmark.triangle.fill")
                     .font(.callout)
@@ -157,12 +172,14 @@ struct AgentsWorktreesSection: View {
                     let all = g.entries.flatMap(\.items).map(\.url.path)
                     // A caixa do repositório marca só as worktrees paradas (a em uso se marca na linha dela); com algo
                     // marcado fora delas fica mista, e desmarcar tira todas as pastas do repositório.
-                    let idle = g.entries.filter { !$0.isRecent }.flatMap(\.items).map(\.url.path)
+                    let idle = g.entries.filter { !$0.isRecent && $0.inspection?.status != .inUse }.flatMap(\.items).map(\.url.path)
                     let idleState = SelectionModel.State.of(idle, selected: model.isSelected)
-                    let otherMarked = all.contains { model.isSelected($0) && !idle.contains($0) }
+                    let wholes = g.entries.compactMap(\.wholeID)
+                    let otherMarked = wholes.contains(where: model.isSelected) || all.contains { model.isSelected($0) && !idle.contains($0) }
                     let state: SelectionModel.State = otherMarked && idleState != .mixed ? .mixed : idleState
                     ModuleGroupRow(title: g.repo?.lastPathComponent ?? NSLocalizedString("agents.repo.unknown", comment: ""),
-                                   size: g.size, count: all.count, selectedCount: all.filter(model.isSelected).count,
+                                   size: g.size, count: g.entries.count,
+                                   selectedCount: (all + wholes).filter(model.isSelected).count,
                                    expanded: !collapsedRepos.contains(g.id), tint: Theme.agentsTint,
                                    checkState: idle.isEmpty ? nil : state,
                                    onCheck: {
@@ -179,10 +196,20 @@ struct AgentsWorktreesSection: View {
                             }
                             .padding(.leading, 34)
                             if expandedWorktrees.contains(e.worktree.url) {
+                                if let whole = e.wholeID {
+                                    ModuleFileRow(url: e.worktree.url, size: e.totalSize, date: nil, dateHelp: "agents.date.modified",
+                                                  selected: model.isSelected(whole), tint: Theme.agentsTint,
+                                                  subtitle: NSLocalizedString("agents.whole.subtitle", comment: "")) { model.toggle(whole) }
+                                        .padding(.leading, 68)
+                                }
+                                ForEach(e.inspection?.uniqueFiles ?? [], id: \.path) { file in
+                                    AgentsUniqueFileRow(file: file).padding(.leading, 96)
+                                }
                                 ForEach(e.items, id: \.url) { item in
                                     ModuleFileRow(url: item.url, size: item.size, date: item.modified, dateHelp: "agents.date.modified",
-                                                  selected: model.isSelected(item.url.path), tint: Theme.agentsTint,
+                                                  selected: wholeSelected(e) || model.isSelected(item.url.path), tint: Theme.agentsTint,
                                                   subtitle: relativeParent(item)) { model.toggle(item.url.path) }
+                                        .disabled(wholeSelected(e))
                                         .padding(.leading, 68)
                                 }
                             }
@@ -194,6 +221,9 @@ struct AgentsWorktreesSection: View {
         }
     }
 
+    /// A worktree sai inteira: as pastas de dentro já vão com ela.
+    private func wholeSelected(_ e: WorktreeEntry) -> Bool { e.wholeID.map(model.isSelected) ?? false }
+
     /// Pasta-mãe da recriável dentro da worktree (`apps/web`), ou o nome da worktree se ela está na raiz.
     private func relativeParent(_ item: RebuildableItem) -> String {
         let parent = item.url.deletingLastPathComponent().path, root = item.worktree.path
@@ -203,7 +233,28 @@ struct AgentsWorktreesSection: View {
     }
 }
 
-/// Uma worktree: caixa das pastas dela, branch, selos, caminho, "mudou há X" e o tamanho.
+/// Arquivo ignorado pelo git numa worktree encerrada: "só existe aqui" ou com cópia no projeto principal.
+struct AgentsUniqueFileRow: View {
+    var file: UniqueFile
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: file.hasCopyInMain ? "checkmark.circle" : "exclamationmark.triangle.fill")
+                .foregroundStyle(file.hasCopyInMain ? Color.secondary : .orange)
+            Text(verbatim: file.path).lineLimit(1).truncationMode(.head).help(Text(verbatim: file.path))
+            Text(file.hasCopyInMain ? "agents.unique.copy" : "agents.unique.only")
+                .foregroundStyle(file.hasCopyInMain ? Color.secondary : .orange)
+                .fixedSize()
+            Spacer()
+            Text(verbatim: SizeFormatter.string(file.size, locale: locale)).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .font(.callout)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Uma worktree: caixa (a pasta inteira nas encerradas; as recriáveis nas outras), branch, selos, caminho, "mudou há X" e o tamanho.
 struct AgentsWorktreeRow: View {
     var entry: WorktreeEntry
     var model: AgentsFlowModel
@@ -212,14 +263,15 @@ struct AgentsWorktreeRow: View {
     @Environment(\.locale) private var locale
 
     private var ids: [String] { entry.items.map(\.url.path) }
-    private var size: Int64 { entry.items.reduce(0) { $0 + $1.size } }
+    private var size: Int64 { entry.totalSize }
+    private var status: WorktreeStatus? { entry.inspection?.status }
 
     private var branch: String {
         entry.worktree.branch ?? NSLocalizedString("agents.worktree.detached", comment: "")
     }
 
     private var changed: String? {
-        guard let date = entry.lastActivity else { return nil }
+        guard let date = entry.inspection?.lastActivity ?? entry.lastActivity else { return nil }
         let f = RelativeDateTimeFormatter()
         f.locale = locale
         f.unitsStyle = .full
@@ -227,9 +279,13 @@ struct AgentsWorktreeRow: View {
     }
 
     var body: some View {
-        let state = SelectionModel.State.of(ids, selected: model.isSelected)
+        let itemsState = SelectionModel.State.of(ids, selected: model.isSelected)
+        let whole = entry.wholeID
+        let state: SelectionModel.State = whole.map { model.isSelected($0) ? .on : itemsState == .off ? .off : .mixed } ?? itemsState
         HStack(spacing: 10) {
-            TriStateCheckbox(state: state, tint: Theme.agentsTint, label: branch) { model.setAll(ids, selected: state != .on) }
+            TriStateCheckbox(state: state, tint: Theme.agentsTint, label: branch) {
+                if let whole { model.toggle(whole) } else { model.setAll(ids, selected: state != .on) }
+            }
             Button(action: onExpand) {
                 HStack(spacing: 10) {
                     Image(systemName: expanded ? "chevron.down" : "chevron.right").frame(width: 14).foregroundStyle(.secondary)
@@ -237,7 +293,9 @@ struct AgentsWorktreeRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
                             Text(verbatim: branch).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
-                            if entry.isRecent {
+                            if let status {
+                                AgentsStatusBadge(status: status)
+                            } else if entry.isRecent {
                                 AgentsBadge(text: "agents.worktree.inUse", color: .orange, help: "agents.worktree.inUseHelp")
                             }
                             if entry.worktree.isOrphan {
@@ -247,6 +305,13 @@ struct AgentsWorktreeRow: View {
                         Text(verbatim: (entry.worktree.url.path as NSString).abbreviatingWithTildeInPath)
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
                             .help(Text(verbatim: entry.worktree.url.path))
+                        if let inspection = entry.inspection {
+                            Text(verbatim: AgentsText.reasons(inspection.reasons)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        if let only = entry.inspection?.onlyHere, status == .finished, !only.isEmpty {
+                            Label(AgentsText.onlyHere(only.count), systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption).foregroundStyle(.orange)
+                        }
                     }
                     Spacer()
                     if let changed {
@@ -394,54 +459,4 @@ struct AgentsSessionsSection: View {
                           selected: model.isSelected(s.id), tint: Theme.agentsTint) { model.toggle(s.id) }
         }
     }
-}
-
-// MARK: - Alertas
-
-/// Confirmação da remoção: Lixo sempre; com sessões, que não dá mais para retomá-las; com o Codex, que ele pode seguir
-/// listando as conversas.
-struct AgentsPrompts: ViewModifier {
-    var model: AgentsFlowModel
-    @Environment(\.locale) private var locale
-
-    private var removal: Binding<Bool> {
-        Binding(get: { model.confirmingRemoval }, set: { model.confirmingRemoval = $0 })
-    }
-
-    func body(content: Content) -> some View {
-        content
-            .alert(removalTitle, isPresented: removal) {
-                Button("common.cancel", role: .cancel) {}
-                Button("agents.action.remove", role: .destructive) { model.confirmRemoval() }
-            } message: {
-                Text(removalMessage)
-            }
-    }
-
-    private var removalTitle: String {
-        let n = model.selectedCount
-        return String(format: NSLocalizedString(n == 1 ? "agents.confirm.title.one" : "agents.confirm.title.other", comment: ""), n,
-                      SizeFormatter.string(model.selectedSize, locale: locale))
-    }
-
-    private var removalMessage: String {
-        let sessions = (model.report?.sessions ?? []).filter { model.isSelected($0.id) }
-        var parts = [NSLocalizedString("agents.confirm.trash", comment: "")]
-        if !sessions.isEmpty { parts.append(NSLocalizedString("agents.confirm.sessions", comment: "")) }
-        if sessions.contains(where: { $0.agent == "codex" }) { parts.append(NSLocalizedString("agents.confirm.codex", comment: "")) }
-        let builds = model.selectedBuildFolders
-        if !builds.names.isEmpty {
-            var list = builds.names.map { "• " + $0 }
-            if builds.more > 0 { list.append(String(format: NSLocalizedString("agents.confirm.buildFolders.more", comment: ""), builds.more)) }
-            parts.append(NSLocalizedString("agents.confirm.buildFolders", comment: "") + "\n" + list.joined(separator: "\n"))
-        }
-        let inUse = (model.report?.worktrees ?? []).filter(\.isRecent).flatMap(\.items)
-        if inUse.contains(where: { model.isSelected($0.url.path) }) { parts.append(NSLocalizedString("agents.confirm.inUse", comment: "")) }
-        if model.dryRun { parts.append(NSLocalizedString("agents.confirm.dryRun", comment: "")) }
-        return parts.joined(separator: "\n\n")
-    }
-}
-
-extension View {
-    func agentsPrompts(_ model: AgentsFlowModel) -> some View { modifier(AgentsPrompts(model: model)) }
 }

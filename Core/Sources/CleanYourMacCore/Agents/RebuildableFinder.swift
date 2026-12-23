@@ -9,6 +9,14 @@ public struct RebuildableItem: Hashable, Sendable {
     public let size: Int64
     /// Data de modificação da própria pasta.
     public let modified: Date?
+
+    public init(url: URL, worktree: URL, name: String, size: Int64, modified: Date?) {
+        self.url = url
+        self.worktree = worktree
+        self.name = name
+        self.size = size
+        self.modified = modified
+    }
 }
 
 /// Uma worktree com as pastas recriáveis que podem ir para o Lixo.

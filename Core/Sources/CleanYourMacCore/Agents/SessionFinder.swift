@@ -18,7 +18,7 @@ public struct AgentSession: Hashable, Sendable, Identifiable {
     /// Claude Code: o primeiro `cwd` do `.jsonl` (a pasta onde a conversa rodou). Senão `nil`.
     public let workingDirectory: String?
 
-    init(id: String, agent: String, project: String?, urls: [URL], size: Int64, lastModified: Date, isOrphanRemains: Bool,
+    public init(id: String, agent: String, project: String?, urls: [URL], size: Int64, lastModified: Date, isOrphanRemains: Bool,
          workingDirectory: String? = nil) {
         self.id = id
         self.agent = agent
