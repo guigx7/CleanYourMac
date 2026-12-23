@@ -6,11 +6,18 @@ public protocol CommandRunner: Sendable {
     func run(_ executable: String, _ arguments: [String]) -> (status: Int32, output: String)
     /// Com tempo-limite: `nil` quando o tempo esgotou (o processo é encerrado antes de voltar).
     func run(_ executable: String, _ arguments: [String], timeout: Duration) -> (status: Int32, output: String)?
+    /// Com variáveis de ambiente somadas às do app, tempo-limite e **só a saída padrão** (o stderr é descartado).
+    func run(_ executable: String, _ arguments: [String], environment: [String: String], timeout: Duration) -> (status: Int32, output: String)?
 }
 
 extension CommandRunner {
     public func run(_ executable: String, _ arguments: [String], timeout: Duration) -> (status: Int32, output: String)? {
         run(executable, arguments)
+    }
+
+    public func run(_ executable: String, _ arguments: [String], environment: [String: String], timeout: Duration)
+        -> (status: Int32, output: String)? {
+        run(executable, arguments, timeout: timeout)
     }
 }
 
@@ -35,13 +42,25 @@ public struct SystemCommandRunner: CommandRunner {
     }
 
     public func run(_ executable: String, _ arguments: [String], timeout: Duration) -> (status: Int32, output: String)? {
+        start(executable, arguments, environment: nil, timeout: timeout)
+    }
+
+    public func run(_ executable: String, _ arguments: [String], environment: [String: String], timeout: Duration)
+        -> (status: Int32, output: String)? {
+        start(executable, arguments, environment: environment, timeout: timeout)
+    }
+
+    /// Com `environment`, o stderr não entra na saída.
+    private func start(_ executable: String, _ arguments: [String], environment: [String: String]?, timeout: Duration)
+        -> (status: Int32, output: String)? {
         let p = Process()
+        if let environment { p.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new } }
         p.executableURL = URL(fileURLWithPath: executable)
         p.arguments = arguments
         p.standardInput = FileHandle.nullDevice
         let pipe = Pipe()
         p.standardOutput = pipe
-        p.standardError = pipe
+        p.standardError = environment == nil ? pipe : FileHandle.nullDevice
         let exited = DispatchSemaphore(value: 0), drained = DispatchSemaphore(value: 0)
         p.terminationHandler = { _ in exited.signal() }
         guard (try? p.run()) != nil else { return (-1, "") }

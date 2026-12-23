@@ -89,7 +89,8 @@ Repositório sem remoto ou sem base reconhecida: "parada", com o motivo.
 "encerrada" pelo caminho afetado.
 
 **Sem escrita:** todo comando usa `--no-optional-locks`; os objetos que o `merge-tree` grava vão para uma pasta temporária
-(`GIT_OBJECT_DIRECTORY`, com o banco real em `GIT_ALTERNATE_OBJECT_DIRECTORIES`), apagada no fim.
+(`GIT_OBJECT_DIRECTORY`, com o banco real em `GIT_ALTERNATE_OBJECT_DIRECTORIES`), apagada no fim. Exceção conhecida: o git renova a data de um objeto que já existe, sem mudar o conteúdo; só adia a coleta
+de lixo dele.
 O `CommandRunner` precisa aceitar variáveis de ambiente e separar o stderr. `GIT_NO_LAZY_FETCH=1` impede que um clone
 parcial acesse a rede; objeto ausente conta como não verificado.
 
