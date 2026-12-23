@@ -1,5 +1,12 @@
 import Foundation
 
+/// Para onde vai o que foi marcado.
+public enum RemovalMode: String, Sendable, CaseIterable, Codable {
+    case trash
+    /// Apaga na hora, sem volta.
+    case permanent
+}
+
 /// Manda para o Lixo as pastas recriáveis e as sessões marcadas, revalidando cada alvo contra a análise. Na dúvida, fica.
 ///
 /// Recriável (proteção estrutural, sem o `neverTouch`, para que `projeto/plugins/node_modules` possa sair):
@@ -15,22 +22,37 @@ import Foundation
 ///   `AgentsCatalog.neverTouch` → senão `kept: protected`;
 /// - nada virou link, não há link no caminho, nenhuma data ficou mais nova que a da análise e a conversa não virou de um
 ///   agente vivo (`SessionFinder.activeClaudeSessionIDs`) → senão `item changed`.
+///
+/// Worktree inteira: a inspeção é refeita na hora e ela ainda precisa ser "encerrada", na mesma branch e no mesmo `HEAD`,
+/// com os mesmos arquivos "só existe aqui" (nome, tamanho e data) → senão o motivo da recusa. O registro em
+/// `.git/worktrees` fica: é ele que faz a pasta voltar a funcionar quando sai do Lixo.
+///
+/// Os dois modos (`RemovalMode`) passam pelas mesmas checagens.
 public struct AgentsRemover: Sendable {
     private let trasher: any Trasher
     private let home: URL
     private let dryRun: Bool
     private let log: CleanupLog
     private let git: GitTool?
+    private let processFolders: @Sendable () -> Set<String>
+    private let delete: @Sendable (URL) throws -> Void
 
     static let protected = CleanFailure(reason: "kept: protected")
     static let changed = CleanFailure(reason: "item changed")
+    static let worktreeInUse = CleanFailure(reason: "worktree in use")
+    static let worktreePending = CleanFailure(reason: "worktree has pending work")
+    static let worktreeNotFinished = CleanFailure(reason: "worktree not finished")
     /// Tolerância na comparação de datas (o `Date` perde os nanossegundos).
     static let dateTolerance: TimeInterval = 0.001
 
     public init(trasher: any Trasher = FileTrasher(), home: URL = FileManager.default.homeDirectoryForCurrentUser, dryRun: Bool,
                 log: CleanupLog,
-                git: GitTool? = GitTool.locate(runner: SystemCommandRunner(), fileExists: { FileManager.default.fileExists(atPath: $0) })) {
+                git: GitTool? = GitTool.locate(runner: SystemCommandRunner(), fileExists: { FileManager.default.fileExists(atPath: $0) }),
+                processFolders: @escaping @Sendable () -> Set<String> = { ProcessFolders.current() },
+                delete: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }) {
         self.git = git
+        self.processFolders = processFolders
+        self.delete = delete
         self.trasher = trasher
         self.home = home
         self.dryRun = dryRun
@@ -38,7 +60,7 @@ public struct AgentsRemover: Sendable {
     }
 
     /// Resultado por id do alvo.
-    public func remove(_ targets: [AgentsTarget]) async -> [String: Result<Void, CleanFailure>] {
+    public func remove(_ targets: [AgentsTarget], mode: RemovalMode = .trash) async -> [String: Result<Void, CleanFailure>] {
         var out: [String: Result<Void, CleanFailure>] = [:]
         var removed: [String] = [], failed: [String: String] = [:], freed: Int64 = 0
         // Atividade de cada worktree medida uma vez, antes de mover qualquer pasta dela: mover a 1ª muda a data da
@@ -51,7 +73,7 @@ public struct AgentsRemover: Sendable {
             } else if dryRun {
                 result = .success(())
             } else {
-                result = trash(target)
+                result = move(target, mode: mode)
             }
             out[target.id] = result
             switch result {
@@ -59,18 +81,31 @@ public struct AgentsRemover: Sendable {
             case .failure(let f): failed[target.id] = f.reason
             }
         }
-        _ = try? log.write(agents: CleanReport(freedBytes: freed, removed: removed, failed: failed, dryRun: dryRun))
+        let worktrees = targets.compactMap { t -> AgentsRemovalReport.RemovedWorktree? in
+            guard case .worktree(let wt, let inspection) = t.kind, removed.contains(t.id) else { return nil }
+            return .init(path: wt.url.path, repository: wt.repo?.path, branch: wt.branch, head: inspection.head)
+        }
+        _ = try? log.write(agents: AgentsRemovalReport(date: Date(), mode: mode, freedBytes: freed, removed: removed, failed: failed,
+                                                       dryRun: dryRun, worktrees: worktrees))
         return out
     }
 
-    private func trash(_ target: AgentsTarget) -> Result<Void, CleanFailure> {
+    private func move(_ target: AgentsTarget, mode: RemovalMode) -> Result<Void, CleanFailure> {
         var moved: [String] = []
         for url in target.urls {
             do {
-                try trasher.trash(url)
+                switch mode {
+                case .trash: try trasher.trash(url)
+                case .permanent: try delete(url)
+                }
                 moved.append(url.path)
             } catch {
                 // Sessão que saiu pela metade: a razão (e o registro) dizem quais urls já estão no Lixo.
+                if mode == .permanent {
+                    // A pasta pode ter saído pela metade: a razão diz o que ainda está no disco.
+                    let left = target.urls.map(\.path).filter { lstatInfo($0) != nil }
+                    return .failure(CleanFailure(reason: "partial: left \(left.joined(separator: ", ")); " + error.localizedDescription))
+                }
                 let partial = moved.isEmpty ? "" : "partial: \(moved.count) moved (\(moved.joined(separator: ", "))); "
                 return .failure(CleanFailure(reason: partial + error.localizedDescription))
             }
@@ -84,8 +119,8 @@ public struct AgentsRemover: Sendable {
         switch target.kind {
         case .rebuildable(let name, let isOrphan):
             return validateRebuildable(target, name: name, isOrphanWorktree: isOrphan, activities: &activities)
-        case .worktree:
-            return Self.protected
+        case .worktree(let worktree, let inspection):
+            return validateWorktree(target, worktree: worktree, seen: inspection)
         case .session:
             // Primeiro as recusas por proteção de todas as urls, depois as mudanças: nada sai se uma falhar.
             for url in target.urls { if let f = sessionProtection(url, root: target.root) { return f } }
@@ -97,6 +132,29 @@ public struct AgentsRemover: Sendable {
             }
             return nil
         }
+    }
+
+    // MARK: - Worktree inteira
+
+    private func validateWorktree(_ target: AgentsTarget, worktree: Worktree, seen: WorktreeInspection) -> CleanFailure? {
+        let path = worktree.url.path
+        guard target.urls == [worktree.url], target.root == worktree.url, seen.status == .finished, let head = seen.head,
+              !worktree.isOrphan, let repo = worktree.repo, let git, PathPolicy.lexicalPath(path) == path else { return Self.protected }
+        guard let now = WorktreeFinder(home: home).linked(at: path, repo: repo.path), now.branch == worktree.branch else { return Self.changed }
+        let date = Date()
+        let activity = RebuildableFinder(git: git, now: date, home: home).activity(of: now)
+        let entry = WorktreeEntry(worktree: now, items: [], lastActivity: activity.latest, isRecent: activity.isRecent(now: date))
+        guard let fresh = WorktreeInspector(git: git, home: home, now: date, processFolders: processFolders()).inspect(now, entry: entry)
+        else { return Self.changed }
+        switch fresh.status {
+        case .inUse: return Self.worktreeInUse
+        case .pending: return Self.worktreePending
+        case .idle: return Self.worktreeNotFinished
+        case .finished: break
+        }
+        // `Set`: nome, tamanho e data de cada arquivo que a pessoa viu na confirmação.
+        guard fresh.head == head, Set(fresh.onlyHere) == Set(seen.onlyHere) else { return Self.changed }
+        return nil
     }
 
     // MARK: - Recriável

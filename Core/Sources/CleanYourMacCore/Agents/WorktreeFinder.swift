@@ -101,6 +101,16 @@ public struct WorktreeFinder: Sendable {
         return found.values.sorted { $0.url.path < $1.url.path }
     }
 
+    /// A worktree em `path`, relida agora: só quando ela ainda é ligada a `repo` e o registro aponta de volta para ela.
+    func linked(at path: String, repo: String) -> Worktree? {
+        guard PathPolicy.realPath(path) == path, isInsideHome(path), isDirectory(path), let entry = gitdirTarget(of: path),
+              PathPolicy.realPath((entry as NSString).deletingLastPathComponent) == PathPolicy.realPath(repo + "/.git/worktrees"),
+              let raw = readText(entry + "/gitdir"),
+              PathPolicy.realPath(resolve(raw.trimmingCharacters(in: .whitespacesAndNewlines), base: entry)) == path + "/.git" else { return nil }
+        return Worktree(url: URL(fileURLWithPath: path, isDirectory: true), repo: URL(fileURLWithPath: repo, isDirectory: true),
+                        branch: branch(entry), isOrphan: false)
+    }
+
     // MARK: - Varredura dos repositórios
 
     /// Repositórios (pasta com `.git` diretório) sob a pasta pessoal. Não desce em `Library`, `.Trash`, pacotes, ocultos,

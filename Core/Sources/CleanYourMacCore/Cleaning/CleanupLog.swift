@@ -43,7 +43,7 @@ public struct CleanupLog: Sendable {
 
     /// Remoção do módulo Agentes de IA.
     @discardableResult
-    public func write(agents report: CleanReport) throws -> URL {
+    public func write(agents report: AgentsRemovalReport) throws -> URL {
         try write(report, prefix: "agents", date: report.date)
     }
 
