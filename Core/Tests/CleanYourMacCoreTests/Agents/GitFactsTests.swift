@@ -180,3 +180,15 @@ final class RealRepo {
         for (k, v) in before where after[k] != v { Issue.record("mudou: \(k)") }
     }
 }
+
+@Suite struct EnvironmentRunnerTests {
+    let runner = SystemCommandRunner()
+
+    @Test func environmentStderrAndTimeout() {
+        let r = runner.run("/bin/sh", ["-c", "echo $CYM_X; echo erro >&2; exit 3"], environment: ["CYM_X": "olá"], timeout: .seconds(5))
+        #expect(r?.status == 3 && r?.output == "olá\n")
+        let started = Date()
+        #expect(runner.run("/bin/sleep", ["10"], environment: [:], timeout: .milliseconds(300)) == nil)
+        #expect(Date().timeIntervalSince(started) < 5)
+    }
+}

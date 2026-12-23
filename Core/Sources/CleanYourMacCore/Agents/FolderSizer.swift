@@ -6,8 +6,9 @@ enum FolderSizer {
     /// Threads por pasta; a análise já mede várias worktrees ao mesmo tempo.
     static let workers = 2
 
-    static func allocatedSize(of url: URL) -> Int64 {
-        guard let root = try? SpaceScanner(options: .init(workers: workers)).scan(url, isCancelled: { false }) else { return 0 }
+    static func allocatedSize(of url: URL, excluding: Set<String> = []) -> Int64 {
+        guard let root = try? SpaceScanner(options: .init(workers: workers, isExcluded: { path, _ in excluding.contains(path) }))
+            .scan(url, isCancelled: { false }) else { return 0 }
         guard root.isDirectory else { return root.size }
         var seen = Set<UInt64>()
         var total: Int64 = 0

@@ -84,6 +84,8 @@ public struct AgentsRemover: Sendable {
         switch target.kind {
         case .rebuildable(let name, let isOrphan):
             return validateRebuildable(target, name: name, isOrphanWorktree: isOrphan, activities: &activities)
+        case .worktree:
+            return Self.protected
         case .session:
             // Primeiro as recusas por proteção de todas as urls, depois as mudanças: nada sai se uma falhar.
             for url in target.urls { if let f = sessionProtection(url, root: target.root) { return f } }

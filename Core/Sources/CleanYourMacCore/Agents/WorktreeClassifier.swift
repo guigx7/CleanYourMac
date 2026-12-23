@@ -14,6 +14,37 @@ public enum WorktreeReason: Hashable, Sendable {
     case merged(base: String), sameContent(base: String)
     // Parada
     case notMerged, noBase, isBase(String), locked, submodules, nestedRepository, hiddenChanges, detachedOnly, tooRecent, unverified
+
+    /// Nome estável (JSON do `cym` e chaves de texto do app) e o valor que acompanha o motivo.
+    public var code: String {
+        switch self {
+        case .recentActivity: "recentActivity"
+        case .openProcess: "openProcess"
+        case .changes: "changes"
+        case .operationInProgress: "operationInProgress"
+        case .localCommits: "localCommits"
+        case .merged: "merged"
+        case .sameContent: "sameContent"
+        case .notMerged: "notMerged"
+        case .noBase: "noBase"
+        case .isBase: "isBase"
+        case .locked: "locked"
+        case .submodules: "submodules"
+        case .nestedRepository: "nestedRepository"
+        case .hiddenChanges: "hiddenChanges"
+        case .detachedOnly: "detachedOnly"
+        case .tooRecent: "tooRecent"
+        case .unverified: "unverified"
+        }
+    }
+
+    public var value: String? {
+        switch self {
+        case .changes(let n), .localCommits(let n): String(n)
+        case .merged(let base), .sameContent(let base), .isBase(let base): base
+        default: nil
+        }
+    }
 }
 
 /// O que a inspeção viu. `nil` = não deu para saber.

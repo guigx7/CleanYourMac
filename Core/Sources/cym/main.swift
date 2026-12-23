@@ -115,7 +115,13 @@ case "agents":
             "worktrees": agentsReport.worktrees.map { e -> [String: Any] in
                 ["path": e.worktree.url.path, "repo": e.worktree.repo?.path ?? NSNull(), "branch": e.worktree.branch ?? NSNull(),
                  "orphan": e.worktree.isOrphan, "recent": e.isRecent, "lastActivity": date(e.lastActivity),
-                 "size": e.items.reduce(Int64(0)) { $0 + $1.size },
+                 "size": e.items.reduce(Int64(0)) { $0 + $1.size }, "totalSize": e.totalSize,
+                 "status": e.inspection?.status.rawValue ?? NSNull(),
+                 "reasons": (e.inspection?.reasons ?? []).map { r in r.value.map { r.code + ":" + $0 } ?? r.code },
+                 "lastFetch": date(e.inspection?.lastFetch),
+                 "uniqueFiles": (e.inspection?.uniqueFiles ?? []).map {
+                     ["path": $0.path, "size": $0.size, "hasCopyInMain": $0.hasCopyInMain] as [String: Any]
+                 },
                  "items": e.items.map { ["path": $0.url.path, "name": $0.name, "size": $0.size] as [String: Any] }]
             },
             "sessions": Dictionary(uniqueKeysWithValues: agentIDs.map { agent -> (String, Any) in
@@ -129,6 +135,7 @@ case "agents":
             "tiles": agentsReport.tiles.map { t -> [String: Any] in
                 let kind: String
                 switch t.kind {
+                case .finishedWorktrees: kind = "finishedWorktrees"
                 case .worktrees: kind = "worktrees"
                 case .sessions(let agent): kind = "sessions:" + agent
                 }
@@ -143,10 +150,16 @@ case "agents":
     print(String(format: "%.1f s · %d itens · %@", Date().timeIntervalSince(started), agentsReport.total,
                  SizeFormatter.string(agentsReport.totalSize, locale: br)))
     if agentsReport.buildFoldersSkipped { print("sem git: pastas de build ficaram de fora (só node_modules)") }
-    print("worktrees com pastas recriáveis:", agentsReport.worktrees.count)
+    print("worktrees:", agentsReport.worktrees.count)
     for e in agentsReport.worktrees {
-        let size = e.items.reduce(Int64(0)) { $0 + $1.size }
-        let tags = [e.isRecent ? "em uso" : nil, e.worktree.isOrphan ? "órfã" : nil].compactMap { $0 }
+        let size = e.totalSize
+        let states: [WorktreeStatus: String] = [.inUse: "em uso", .pending: "com trabalho pendente", .finished: "encerrada", .idle: "parada"]
+        let state = e.inspection.map { i in
+            states[i.status]! + ": " + i.reasons.map { r in r.value.map { r.code + " " + $0 } ?? r.code }.joined(separator: ", ")
+        } ?? (e.isRecent ? "em uso" : nil)
+        let only = e.inspection?.onlyHere ?? []
+        let tags = [state, e.worktree.isOrphan ? "órfã" : nil,
+                    only.isEmpty ? nil : "só existe aqui: " + only.map(\.path).joined(separator: " ")].compactMap { $0 }
         print(String(format: "%10@  %@%@", SizeFormatter.string(size, locale: br), e.worktree.url.path,
                      tags.isEmpty ? "" : "  [" + tags.joined(separator: ", ") + "]"))
         for i in e.items {
@@ -161,6 +174,7 @@ case "agents":
     print("cartões:", agentsReport.tiles.map { t -> String in
         let kind: String
         switch t.kind {
+        case .finishedWorktrees: kind = "encerradas"
         case .worktrees: kind = "worktrees"
         case .sessions(let agent): kind = "sessões " + agent
         }

@@ -20,6 +20,23 @@ public struct WorktreeEntry: Hashable, Sendable {
     public let lastActivity: Date?
     /// Em uso: modificação nas últimas 24 h, sessão viva de um agente dentro dela, ou atividade que não deu para medir.
     public let isRecent: Bool
+    /// Estado e motivos (v0.7); `nil` em órfã ou sem git.
+    public let inspection: WorktreeInspection?
+    /// Tamanho da pasta inteira (só medido nas encerradas; nas outras, a soma das recriáveis).
+    public let totalSize: Int64
+
+    public init(worktree: Worktree, items: [RebuildableItem], lastActivity: Date?, isRecent: Bool, inspection: WorktreeInspection? = nil,
+                totalSize: Int64? = nil) {
+        self.worktree = worktree
+        self.items = items
+        self.lastActivity = lastActivity
+        self.isRecent = isRecent
+        self.inspection = inspection
+        self.totalSize = totalSize ?? items.reduce(0) { $0 + $1.size }
+    }
+
+    /// Id marcável da pasta inteira; `nil` quando ela não pode sair (só as encerradas podem).
+    public var wholeID: String? { inspection?.status == .finished ? "worktree:" + worktree.url.path : nil }
 }
 
 /// Acha as pastas recriáveis de uma worktree. Regras (o que sai daqui vai para o Lixo; na dúvida, fica de fora):
@@ -59,8 +76,29 @@ public struct RebuildableFinder: Sendable {
 
     /// `nil` quando a worktree não tem nenhuma pasta recriável.
     public func entry(for worktree: Worktree) -> WorktreeEntry? {
+        guard let e = measured(worktree), !e.items.isEmpty else { return nil }
+        return e
+    }
+
+    /// Como `entry(for:)`, com o estado e os motivos do `inspector`. Sem recriáveis, só as encerradas aparecem.
+    func entry(for worktree: Worktree, inspector: WorktreeInspector?) -> WorktreeEntry? {
+        guard let inspector else { return entry(for: worktree) }
+        guard let e = measured(worktree) else { return nil }
+        let inspection = inspector.inspect(worktree, entry: e)
+        guard inspection?.status == .finished else {
+            return e.items.isEmpty ? nil : WorktreeEntry(worktree: worktree, items: e.items, lastActivity: e.lastActivity,
+                                                         isRecent: e.isRecent, inspection: inspection)
+        }
+        // As recriáveis já foram medidas: falta o resto da pasta.
+        let rest = FolderSizer.allocatedSize(of: worktree.url, excluding: Set(e.items.map(\.url.path)))
+        return WorktreeEntry(worktree: worktree, items: e.items, lastActivity: e.lastActivity, isRecent: e.isRecent, inspection: inspection,
+                             totalSize: rest + e.items.reduce(0) { $0 + $1.size })
+    }
+
+    /// `nil` só quando a worktree não é um caminho real.
+    private func measured(_ worktree: Worktree) -> WorktreeEntry? {
         let root = worktree.url.path
-        guard let candidates = candidates(for: worktree), !candidates.isEmpty else { return nil }
+        guard let candidates = candidates(for: worktree) else { return nil }
 
         // Pastas com 0 byte alocado (por exemplo `node_modules` só com links do workspace) não liberam nada: ficam de fora.
         let items = candidates.compactMap { c -> RebuildableItem? in
@@ -70,7 +108,6 @@ public struct RebuildableFinder: Sendable {
             return RebuildableItem(url: URL(fileURLWithPath: path, isDirectory: true), worktree: worktree.url, name: c.name,
                                    size: size, modified: lstatInfo(path).map(Self.mtime))
         }
-        guard !items.isEmpty else { return nil }
 
         let a = activity(of: worktree, skipping: Set(candidates.map(\.rel)))
         return WorktreeEntry(worktree: worktree, items: items, lastActivity: a.latest, isRecent: a.isRecent(now: now))
@@ -264,7 +301,7 @@ public struct RebuildableFinder: Sendable {
                     }
                 }
             }
-            if let registry = registry(of: root), let d = Self.lastReflogDate(registry + "/logs/HEAD") { a.see(d) }
+            if let registry = Self.registry(of: root), let d = Self.lastReflogDate(registry + "/logs/HEAD") { a.see(d) }
             return a
         }
 
@@ -338,8 +375,9 @@ public struct RebuildableFinder: Sendable {
     }
 
     /// Registro da worktree (`<repo>/.git/worktrees/<n>`), lido do arquivo `.git` dela (`gitdir: …`).
-    private func registry(of root: String) -> String? {
-        guard let st = lstatInfo(root + "/.git"), st.st_mode & S_IFMT == S_IFREG,
+    static func registry(of root: String) -> String? {
+        var st = stat()
+        guard lstat(root + "/.git", &st) == 0, st.st_mode & S_IFMT == S_IFREG,
               let data = FileManager.default.contents(atPath: root + "/.git"), data.count < 64 * 1024,
               let text = String(data: data, encoding: .utf8) else { return nil }
         for line in text.split(whereSeparator: \.isNewline) where line.hasPrefix("gitdir:") {

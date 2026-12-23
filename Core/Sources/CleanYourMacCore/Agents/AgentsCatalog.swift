@@ -29,6 +29,16 @@ public enum AgentsCatalog {
         "__pycache__", ".pytest_cache", ".mypy_cache", ".venv", "venv",
     ]
 
+    /// Ignorados pelo git que uma ferramenta recria e que ninguém sente falta: não aparecem como "só existe aqui".
+    /// Lista curta de propósito; `.vercel` fica de fora porque pode guardar `.env`.
+    static let disposableNames: Set<String> = [".DS_Store", "next-env.d.ts", ".eslintcache", "Pods", ".build"]
+    static let disposableSuffixes = [".tsbuildinfo", ".log"]
+
+    static func isDisposable(_ relPath: String) -> Bool {
+        let name = (relPath as NSString).lastPathComponent
+        return disposableNames.contains(name) || disposableSuffixes.contains { name.hasSuffix($0) }
+    }
+
     /// Nunca tocar: memória, histórico, ajustes, skills, plugins e bancos dos agentes.
     public static let neverTouch: [String] = [
         "~/.claude/projects/*/memory",

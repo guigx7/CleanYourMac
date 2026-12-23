@@ -42,25 +42,13 @@ public struct SystemCommandRunner: CommandRunner {
     }
 
     public func run(_ executable: String, _ arguments: [String], timeout: Duration) -> (status: Int32, output: String)? {
-        start(executable, arguments, environment: nil, timeout: timeout)
-    }
-
-    public func run(_ executable: String, _ arguments: [String], environment: [String: String], timeout: Duration)
-        -> (status: Int32, output: String)? {
-        start(executable, arguments, environment: environment, timeout: timeout)
-    }
-
-    /// Com `environment`, o stderr não entra na saída.
-    private func start(_ executable: String, _ arguments: [String], environment: [String: String]?, timeout: Duration)
-        -> (status: Int32, output: String)? {
         let p = Process()
-        if let environment { p.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new } }
         p.executableURL = URL(fileURLWithPath: executable)
         p.arguments = arguments
         p.standardInput = FileHandle.nullDevice
         let pipe = Pipe()
         p.standardOutput = pipe
-        p.standardError = environment == nil ? pipe : FileHandle.nullDevice
+        p.standardError = pipe
         let exited = DispatchSemaphore(value: 0), drained = DispatchSemaphore(value: 0)
         p.terminationHandler = { _ in exited.signal() }
         guard (try? p.run()) != nil else { return (-1, "") }
@@ -82,6 +70,43 @@ public struct SystemCommandRunner: CommandRunner {
         }
         drained.wait()
         return (p.terminationStatus, String(decoding: out.data, as: UTF8.self))
+    }
+
+    public func run(_ executable: String, _ arguments: [String], environment: [String: String], timeout: Duration)
+        -> (status: Int32, output: String)? {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: executable)
+        p.arguments = arguments
+        p.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+        p.standardInput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        guard (try? p.run()) != nil else { return (-1, "") }
+        // Lê nesta thread, com `poll`: vários comandos ao mesmo tempo não podem depender da fila global do GCD (esgotada,
+        // ninguém avisaria que o processo saiu).
+        let fd = pipe.fileHandleForReading.fileDescriptor
+        let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
+        let deadline = Date().addingTimeInterval(seconds)
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 65_536)
+        while true {
+            var entry = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            let left = deadline.timeIntervalSinceNow
+            let ready = left > 0 ? poll(&entry, 1, Int32(min(left, 3600) * 1000) + 1) : 0
+            if ready < 0, errno == EINTR { continue }
+            guard ready > 0 else {
+                kill(p.processIdentifier, SIGKILL)
+                p.waitUntilExit()
+                return nil
+            }
+            let n = read(fd, &buffer, buffer.count)
+            if n < 0, errno == EINTR { continue }
+            if n <= 0 { break }
+            data.append(contentsOf: buffer[0..<n])
+        }
+        p.waitUntilExit()
+        return (p.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 }
 

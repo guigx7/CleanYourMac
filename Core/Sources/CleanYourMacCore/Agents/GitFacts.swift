@@ -78,6 +78,13 @@ extension GitTool {
         return out.split(separator: "\n").contains { line in line.first.map { $0 == "S" || $0.isLowercase } ?? false }
     }
 
+    /// Caminhos de submódulos (`160000` no índice), inicializados ou não.
+    public func submodulePaths(in worktree: URL) -> [String]? {
+        guard let r = ask(["ls-files", "--stage", "-z"], in: worktree), r.status == 0 else { return nil }
+        return r.output.split(separator: "\u{0}").filter { $0.hasPrefix("160000 ") }
+            .compactMap { $0.split(separator: "\t", maxSplits: 1).last.map(String.init) }
+    }
+
     /// Ignorados pelo git, relativos à worktree; pasta ignorada inteira vem só ela, com `/` no fim.
     public func ignoredEntries(in worktree: URL) -> [String]? {
         guard let r = ask(["status", "--porcelain=v1", "-z", "--ignored=matching", "--untracked-files=normal"], in: worktree),
