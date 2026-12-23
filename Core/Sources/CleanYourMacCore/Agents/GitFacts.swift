@@ -78,11 +78,25 @@ extension GitTool {
         return out.split(separator: "\n").contains { line in line.first.map { $0 == "S" || $0.isLowercase } ?? false }
     }
 
-    /// Caminhos de submódulos (`160000` no índice), inicializados ou não.
-    public func submodulePaths(in worktree: URL) -> [String]? {
+    /// Do índice: caminhos de submódulos (`160000`) e todas as pastas que guardam arquivos versionados (sem a raiz).
+    public func trackedLayout(in worktree: URL) -> (submodules: [String], folders: Set<String>)? {
         guard let r = ask(["ls-files", "--stage", "-z"], in: worktree), r.status == 0 else { return nil }
-        return r.output.split(separator: "\u{0}").filter { $0.hasPrefix("160000 ") }
-            .compactMap { $0.split(separator: "\t", maxSplits: 1).last.map(String.init) }
+        var submodules: [String] = [], folders = Set<String>()
+        for record in r.output.split(separator: "\u{0}") {
+            guard let tab = record.firstIndex(of: "\t") else { return nil }
+            let path = String(record[record.index(after: tab)...])
+            if record.hasPrefix("160000 ") { submodules.append(path) }
+            var dir = (path as NSString).deletingLastPathComponent
+            while !dir.isEmpty, folders.insert(dir).inserted { dir = (dir as NSString).deletingLastPathComponent }
+        }
+        return (submodules, folders)
+    }
+
+    /// Algum destes commits não é alcançado por nenhuma branch, tag ou referência remota. Os que o git já apagou não contam.
+    public func anyUnreachable(_ commits: [String], in worktree: URL) -> Bool? {
+        guard !commits.isEmpty else { return false }
+        return answer(["rev-list", "--max-count=1", "--ignore-missing"] + commits + ["--not", "--branches", "--tags", "--remotes"], in: worktree)
+            .map { !$0.isEmpty }
     }
 
     /// Ignorados pelo git, relativos à worktree; pasta ignorada inteira vem só ela, com `/` no fim.

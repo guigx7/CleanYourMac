@@ -49,7 +49,7 @@ public struct AgentsRemover: Sendable {
                 log: CleanupLog,
                 git: GitTool? = GitTool.locate(runner: SystemCommandRunner(), fileExists: { FileManager.default.fileExists(atPath: $0) }),
                 processFolders: @escaping @Sendable () -> Set<String> = { ProcessFolders.current() },
-                delete: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }) {
+                delete: @escaping @Sendable (URL) throws -> Void = { try PermanentDeleter.delete($0) }) {
         self.git = git
         self.processFolders = processFolders
         self.delete = delete
@@ -82,7 +82,8 @@ public struct AgentsRemover: Sendable {
             }
         }
         let worktrees = targets.compactMap { t -> AgentsRemovalReport.RemovedWorktree? in
-            guard case .worktree(let wt, let inspection) = t.kind, removed.contains(t.id) else { return nil }
+            guard case .worktree(let wt, let inspection) = t.kind,
+                  removed.contains(t.id) || failed[t.id]?.hasPrefix("partial") == true else { return nil }
             return .init(path: wt.url.path, repository: wt.repo?.path, branch: wt.branch, head: inspection.head)
         }
         _ = try? log.write(agents: AgentsRemovalReport(date: Date(), mode: mode, freedBytes: freed, removed: removed, failed: failed,
@@ -101,7 +102,7 @@ public struct AgentsRemover: Sendable {
                 moved.append(url.path)
             } catch {
                 // Sessão que saiu pela metade: a razão (e o registro) dizem quais urls já estão no Lixo.
-                if mode == .permanent {
+                if mode == .permanent, !moved.isEmpty || (error as? PermanentDeleter.Failure)?.removedAny == true {
                     // A pasta pode ter saído pela metade: a razão diz o que ainda está no disco.
                     let left = target.urls.map(\.path).filter { lstatInfo($0) != nil }
                     return .failure(CleanFailure(reason: "partial: left \(left.joined(separator: ", ")); " + error.localizedDescription))

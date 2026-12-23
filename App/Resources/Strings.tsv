@@ -792,10 +792,12 @@ agents.done.summary.permanent.other	%d items deleted (%@ freed).	%d itens apagad
 agents.done.dryRun.permanent.one	Simulation: %d item (%@) would be deleted. Nothing was changed.	Simulação: %d item (%@) seria apagado. Nada foi alterado.
 agents.done.dryRun.permanent.other	Simulation: %d items (%@) would be deleted. Nothing was changed.	Simulação: %d itens (%@) seriam apagados. Nada foi alterado.
 agents.prune.trash	Git still has these worktrees registered, so they work again if you put them back. To delete their branches, empty the Trash first and then run git worktree prune.	O git ainda guarda o registro destas worktrees, e por isso elas voltam a funcionar se você as restaurar. Para apagar as branches, esvazie o Lixo e só depois rode git worktree prune.
-agents.prune.permanent	Git still has these worktrees registered. To delete their branches, run git worktree prune first.	O git ainda guarda o registro destas worktrees. Para apagar as branches, rode antes git worktree prune.
 agents.prune.copy	Copy Command	Copiar Comando
 agents.prune.copied	Copied	Copiado
 reason.worktree.inUse	Someone is using this worktree now; nothing was touched.	Alguém está usando esta worktree agora; nada foi alterado.
 reason.worktree.pending	It has work that isn't saved elsewhere; nothing was touched.	Ela tem trabalho que não está salvo em outro lugar; nada foi alterado.
 reason.worktree.notFinished	It no longer counts as finished; nothing was touched. Scan again.	Ela não conta mais como encerrada; nada foi alterado. Analise de novo.
-reason.partial	Stopped halfway: part of the folder is still on disk. See the log.	Parou no meio: parte da pasta ainda está no disco. Veja o registro.
+agents.prune.permanent	Git still has these worktrees registered. To delete their branches, run git worktree prune first. If other worktrees of the same repository are in the Trash, empty it before: prune drops their registration too, and they would come back broken.	O git ainda guarda o registro destas worktrees. Para apagar as branches, rode antes git worktree prune. Se houver outras worktrees do mesmo repositório no Lixo, esvazie-o primeiro: o prune também limpa o registro delas, e elas voltariam quebradas.
+reason.partial	Stopped halfway: part of the folder is still on disk. The branch is safe; delete the rest in Finder. Details are in the log.	Parou no meio: parte da pasta ainda está no disco. A branch está salva; apague o resto pelo Finder. Os detalhes estão no registro.
+agents.confirm.nodeModules	node_modules folders that also go: %d, in %d worktrees.	Pastas node_modules que também saem: %d, em %d worktrees.
+agents.confirm.sessions.count	Agent sessions that go: %d.	Sessões de agentes que saem: %d.

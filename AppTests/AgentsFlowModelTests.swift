@@ -223,6 +223,11 @@ struct AgentsSetup {
         let m = await AgentsSetup(report: finishedReport).scanned()
         m.openFinished()
         #expect(m.managerOpen && m.section == .worktrees && m.statusFilter == .finished && m.selection.isEmpty)
+        // Marcado antes (Limpar e Cancelar noutro cartão) não fica escondido pelo filtro.
+        m.setAll(["s1", "/u/wt/b/node_modules"], selected: true)
+        #expect(m.selectedNodeModules.folders == 1)
+        m.openFinished()
+        #expect(m.selection.isEmpty)
         // "Marcar Encerradas" pula a que tem arquivo que só existe nela.
         m.selectFinished()
         #expect(m.selection == ["worktree:/u/wt/a"] && m.selectedSize == 250)

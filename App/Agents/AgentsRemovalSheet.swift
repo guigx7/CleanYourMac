@@ -98,7 +98,14 @@ struct AgentsRemovalSheet: View {
             parts.append(NSLocalizedString("agents.confirm.fetch", comment: "") + "\n" + fetches(worktrees).joined(separator: "\n"))
         }
         let sessions = (model.report?.sessions ?? []).filter { model.isSelected($0.id) }
-        if !sessions.isEmpty { parts.append(NSLocalizedString("agents.confirm.sessions", comment: "")) }
+        let modules = model.selectedNodeModules
+        if modules.folders > 0 {
+            parts.append(String(format: NSLocalizedString("agents.confirm.nodeModules", comment: ""), modules.folders, modules.worktrees))
+        }
+        if !sessions.isEmpty {
+            parts.append(String(format: NSLocalizedString("agents.confirm.sessions.count", comment: ""), sessions.count) + " "
+                + NSLocalizedString("agents.confirm.sessions", comment: ""))
+        }
         if sessions.contains(where: { $0.agent == "codex" }) { parts.append(NSLocalizedString("agents.confirm.codex", comment: "")) }
         let builds = model.selectedBuildFolders
         if !builds.names.isEmpty {

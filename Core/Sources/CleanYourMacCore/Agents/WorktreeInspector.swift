@@ -82,8 +82,10 @@ public struct WorktreeInspector: Sendable {
         }
         f.headReachable = git.headReachable(in: url)
         f.hiddenChanges = git.hasHiddenChanges(in: url)
-        let links = git.submodulePaths(in: url)
-        f.hasSubmodules = links?.contains { exists(root + "/" + $0 + "/.git") } ?? false
+        // Submódulo não inicializado é uma pasta vazia. Com qualquer coisa dentro (ou ilegível), bloqueia: o `git status` não
+        // mostra os arquivos postos ali.
+        let layout = git.trackedLayout(in: url)
+        f.hasSubmodules = layout?.submodules.contains { !isAbsentOrEmpty(root + "/" + $0) } ?? false
 
         let operations = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "rebase-merge", "rebase-apply"]
         if let registry {
@@ -93,11 +95,18 @@ public struct WorktreeInspector: Sendable {
 
         let head = git.head(in: url)
         let ignored = ignoredFiles(root: root, main: repo.path)
-        f.hasNestedRepository = ignored?.nested ?? false
+        // Um repositório criado dentro de uma pasta versionada também não aparece no `git status`.
+        f.hasNestedRepository = ignored?.nested ?? false || containsRegisteredWorktree(root, repo: repo.path)
+            || layout?.folders.contains { exists(root + "/" + $0 + "/.git") } ?? false
+        if let registry, f.headReachable == true {
+            // Commits feitos com o HEAD solto: só o registro desta worktree ainda os conhece.
+            let loose = detachedCommits(registry: registry, repo: repo.path)
+            f.headReachable = git.anyUnreachable(loose, in: url).map { !$0 }
+        }
         let registryDate = registry.flatMap { modified($0 + "/HEAD") }
         f.lastActivity = ([entry.lastActivity, head?.date, registryDate] + (ignored?.files.map(\.modified) ?? [])).compactMap { $0 }.max()
         // Sem uma destas respostas não dá para garantir nada.
-        if registry == nil || ignored == nil || links == nil || head == nil { f.headReachable = nil }
+        if registry == nil || ignored == nil || layout == nil || head == nil { f.headReachable = nil }
 
         let r = WorktreeClassifier.classify(f, now: now)
         return WorktreeInspection(status: r.status, reasons: r.reasons, head: head?.sha, uniqueFiles: ignored?.files ?? [],
@@ -114,7 +123,11 @@ public struct WorktreeInspector: Sendable {
         for entry in entries.sorted() {
             let rel = entry.hasSuffix("/") ? String(entry.dropLast()) : entry
             let path = root + "/" + rel
-            guard !AgentsCatalog.isDisposable(rel), !isRebuildable(rel, path: path), let st = info(path) else { continue }
+            guard let st = info(path) else { continue }
+            let isDirectory = st.st_mode & S_IFMT == S_IFDIR
+            // Um `dist/` que é repositório ou worktree (gh-pages) não é recriável.
+            if isDirectory, exists(path + "/.git") { nested = true }
+            guard !AgentsCatalog.isDisposable(rel, isDirectory: isDirectory), !isRebuildable(rel, path: path) else { continue }
             switch st.st_mode & S_IFMT {
             case S_IFLNK:
                 // O link não guarda conteúdo.
@@ -157,6 +170,46 @@ public struct WorktreeInspector: Sendable {
         guard size <= Self.compareLimit, let st = info(b), st.st_mode & S_IFMT == S_IFREG, Int64(st.st_size) == size,
               let x = FileManager.default.contents(atPath: a), let y = FileManager.default.contents(atPath: b) else { return false }
         return x == y
+    }
+
+    // MARK: - Trabalho escondido do `git status`
+
+    private func isAbsentOrEmpty(_ path: String) -> Bool {
+        guard let st = info(path) else { return true }
+        guard st.st_mode & S_IFMT == S_IFDIR else { return false }
+        return (try? FileManager.default.contentsOfDirectory(atPath: path))?.isEmpty ?? false
+    }
+
+    /// Outra worktree do mesmo repositório mora dentro desta (em qualquer pasta, inclusive num `out/` ignorado).
+    private func containsRegisteredWorktree(_ root: String, repo: String) -> Bool {
+        let registry = repo + "/.git/worktrees"
+        return ((try? FileManager.default.contentsOfDirectory(atPath: registry)) ?? []).contains { name in
+            guard let data = FileManager.default.contents(atPath: registry + "/" + name + "/gitdir") else { return false }
+            let raw = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            let path = PathPolicy.lexicalPath(raw.hasPrefix("/") ? raw : registry + "/" + name + "/" + raw)
+            return path.hasPrefix(root + "/") && path != root + "/.git" && exists(path)
+        }
+    }
+
+    /// Commits do reflog da worktree que não estão no reflog de nenhuma branch (o da branch fica no repositório).
+    private func detachedCommits(registry: String, repo: String) -> [String] {
+        let made = commits(in: registry + "/logs/HEAD") { $0.hasPrefix("commit") }
+        guard !made.isEmpty else { return [] }
+        var kept = Set<String>()
+        let logs = repo + "/.git/logs/refs/heads"
+        for name in (try? FileManager.default.subpathsOfDirectory(atPath: logs)) ?? [] { kept.formUnion(commits(in: logs + "/" + name) { _ in true }) }
+        return made.subtracting(kept).sorted()
+    }
+
+    /// `<antigo> <novo> <autor> <data>\t<mensagem>`: os `<novo>` das linhas cuja mensagem casa.
+    private func commits(in log: String, where matches: (Substring) -> Bool) -> Set<String> {
+        guard let data = FileManager.default.contents(atPath: log) else { return [] }
+        return Set(String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { line in
+            let parts = line.split(separator: "\t", maxSplits: 1)
+            let fields = line.split(separator: " ", maxSplits: 2)
+            guard parts.count == 2, matches(parts[1]), fields.count == 3, fields[1].count >= 40, fields[1].allSatisfy(\.isHexDigit) else { return nil }
+            return String(fields[1])
+        })
     }
 
     // MARK: - Utilitários

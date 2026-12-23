@@ -175,4 +175,76 @@ extension RealRepo {
         let left = report.removing([nm]).worktrees[1]
         #expect(left.items.isEmpty && left.totalSize == full.totalSize - full.items[0].size)
     }
+
+    // MARK: - Achados da revisão: dados que o `git status` não mostra
+
+    @Test func filesInsideUninitializedSubmoduleBlock() throws {
+        let r = try #require(RealRepo())
+        r.run(["-c", "protocol.file.allow=always", "submodule", "add", "-q", r.fx.url("origin.git").path, "lib"])
+        r.commit("submódulo")
+        r.run(["push", "-q", "origin", "main"])
+        r.finished("feat")
+        // Pasta vazia do submódulo não inicializado: não bloqueia.
+        #expect(try r.inspect("feat").status == .finished)
+        r.write("feat/lib/trabalho.txt", "só aqui")
+        #expect(r.git.changedPaths(in: r.fx.url("home/feat")) == [])
+        #expect(try r.inspect("feat").reasons == [.submodules])
+    }
+
+    @Test func repositoryInsideTrackedFolderBlocks() throws {
+        let r = try #require(RealRepo())
+        r.write("repo/pkg/sub/x.txt", "x")
+        r.commit("pkg")
+        r.run(["push", "-q", "origin", "main"])
+        r.finished("feat")
+        r.run(["init", "-q"], in: "feat/pkg")
+        r.commit("dentro", in: "feat/pkg")
+        r.age("feat")
+        #expect(try r.inspect("feat").status != .finished)
+    }
+
+    @Test func buildFolderThatIsARepositoryBlocks() throws {
+        let r = try #require(RealRepo())
+        r.write("repo/package.json", "{}")
+        r.write("repo/.gitignore", "dist/\nout/\n")
+        r.commit("app")
+        r.run(["push", "-q", "origin", "main"])
+        r.finished("clone")
+        r.fx.dir("home/clone/dist")
+        r.run(["init", "-q"], in: "clone/dist")
+        #expect(try r.inspect("clone").reasons.contains(.nestedRepository))
+        // Worktree registrada no meio de uma pasta de build.
+        r.finished("feat")
+        r.run(["worktree", "add", "-q", "-b", "gh-pages", "../feat/out/site"])
+        #expect(try r.inspect("feat").reasons.contains(.nestedRepository))
+    }
+
+    @Test func looseDetachedCommitBlocksButAmendDoesNot() throws {
+        let r = try #require(RealRepo())
+        r.worktree("amend", file: "amend.txt", push: false)
+        r.run(["commit", "-q", "--amend", "-m", "outra mensagem"], in: "amend")
+        r.run(["push", "-q", "-u", "origin", "amend"], in: "amend")
+        r.merge("amend")
+        r.age("amend")
+        #expect(try r.inspect("amend").status == .finished)
+        r.finished("feat")
+        r.run(["checkout", "-q", "--detach"], in: "feat")
+        r.write("feat/solto.txt", "x")
+        r.commit("solto", in: "feat")
+        r.run(["checkout", "-q", "feat"], in: "feat")
+        r.age("feat")
+        #expect(try r.inspect("feat").reasons == [.detachedOnly])
+    }
+
+    @Test func ignoredFolderNamedLikeALogIsShown() throws {
+        let r = try #require(RealRepo())
+        r.write("repo/.gitignore", "*.log\n")
+        r.commit("ignora logs")
+        r.run(["push", "-q", "origin", "main"])
+        r.finished("feat")
+        r.write("feat/exp.log/dados.csv", "1")
+        r.write("feat/erro.log", "x")
+        r.age("feat")
+        #expect(try r.inspect("feat").onlyHere.map(\.path) == ["exp.log/"])
+    }
 }

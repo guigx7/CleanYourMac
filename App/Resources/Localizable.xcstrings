@@ -375,6 +375,23 @@
         }
       }
     },
+    "agents.confirm.nodeModules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "node_modules folders that also go: %d, in %d worktrees."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pastas node_modules que também saem: %d, em %d worktrees."
+          }
+        }
+      }
+    },
     "agents.confirm.onlyHere": {
       "extractionState": "manual",
       "localizations": {
@@ -439,6 +456,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não dá mais para retomar essas conversas."
+          }
+        }
+      }
+    },
+    "agents.confirm.sessions.count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent sessions that go: %d."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessões de agentes que saem: %d."
           }
         }
       }
@@ -1095,13 +1129,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Git still has these worktrees registered. To delete their branches, run git worktree prune first."
+            "value": "Git still has these worktrees registered. To delete their branches, run git worktree prune first. If other worktrees of the same repository are in the Trash, empty it before: prune drops their registration too, and they would come back broken."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O git ainda guarda o registro destas worktrees. Para apagar as branches, rode antes git worktree prune."
+            "value": "O git ainda guarda o registro destas worktrees. Para apagar as branches, rode antes git worktree prune. Se houver outras worktrees do mesmo repositório no Lixo, esvazie-o primeiro: o prune também limpa o registro delas, e elas voltariam quebradas."
           }
         }
       }
@@ -11363,13 +11397,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopped halfway: part of the folder is still on disk. See the log."
+            "value": "Stopped halfway: part of the folder is still on disk. The branch is safe; delete the rest in Finder. Details are in the log."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parou no meio: parte da pasta ainda está no disco. Veja o registro."
+            "value": "Parou no meio: parte da pasta ainda está no disco. A branch está salva; apague o resto pelo Finder. Os detalhes estão no registro."
           }
         }
       }

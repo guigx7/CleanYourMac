@@ -140,6 +140,8 @@ final class AgentsFlowModel {
 
     /// "Revisar" do cartão das encerradas: abre só elas, sem marcar nada.
     func openFinished() {
+        // Nada fica marcado de antes, escondido pelo filtro.
+        selection = []
         openManager(.worktrees)
         statusFilter = .finished
     }
@@ -204,6 +206,13 @@ final class AgentsFlowModel {
 
     var canRemove: Bool { selectedCount > 0 }
 
+    /// Pastas `node_modules` marcadas (fora das worktrees que saem inteiras) e em quantas worktrees.
+    var selectedNodeModules: (folders: Int, worktrees: Int) {
+        let counts = (report?.worktrees ?? []).filter { !($0.wholeID.map(selection.contains) ?? false) }
+            .map { $0.items.filter { $0.name == "node_modules" && selection.contains($0.url.path) }.count }.filter { $0 > 0 }
+        return (counts.reduce(0, +), counts.count)
+    }
+
     /// Quantas pastas de build a confirmação nomeia.
     static let confirmListLimit = 8
 
@@ -265,6 +274,7 @@ final class AgentsFlowModel {
             return
         }
         phase = .results
+        statusFilter = nil
         managerOpen = true
     }
 }

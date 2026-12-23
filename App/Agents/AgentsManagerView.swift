@@ -284,7 +284,8 @@ struct AgentsWorktreeRow: View {
         let state: SelectionModel.State = whole.map { model.isSelected($0) ? .on : itemsState == .off ? .off : .mixed } ?? itemsState
         HStack(spacing: 10) {
             TriStateCheckbox(state: state, tint: Theme.agentsTint, label: branch) {
-                if let whole { model.toggle(whole) } else { model.setAll(ids, selected: state != .on) }
+                // Mista numa encerrada: o clique desmarca as pastas; a pasta inteira só entra a partir de "nada marcado".
+                if let whole, state != .mixed { model.toggle(whole) } else { model.setAll(ids, selected: whole == nil && state != .on) }
             }
             Button(action: onExpand) {
                 HStack(spacing: 10) {

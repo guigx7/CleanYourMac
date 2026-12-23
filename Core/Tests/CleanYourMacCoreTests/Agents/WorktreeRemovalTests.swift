@@ -7,7 +7,7 @@ import Testing
     private struct Boom: Error {}
 
     private func remover(_ r: RealRepo, dryRun: Bool = false, processes: Set<String> = [],
-                         delete: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }) -> AgentsRemover {
+                         delete: @escaping @Sendable (URL) throws -> Void = { try PermanentDeleter.delete($0) }) -> AgentsRemover {
         AgentsRemover(trasher: FixtureTrasher(r.fx.dir("lixo")), home: r.home, dryRun: dryRun, log: CleanupLog(directory: r.fx.url("log")),
                       git: r.git, processFolders: { processes }, delete: delete)
     }
@@ -115,10 +115,37 @@ import Testing
         #expect(reason(await remover(r, dryRun: true).remove(t, mode: .permanent)) == nil)
         #expect(exists(r.fx.url("home/feat")))
         let failed = reason(await remover(r, delete: { _ in throw Boom() }).remove(t, mode: .permanent))
-        #expect(failed?.hasPrefix("partial: left " + r.fx.url("home/feat").path) == true)
+        // Nada saiu: não é "parou no meio".
+        #expect(failed != nil && failed?.hasPrefix("partial") == false)
+        let half = reason(await remover(r, delete: { throw PermanentDeleter.Failure(path: $0.path, code: EPERM, removedAny: true) }).remove(t, mode: .permanent))
+        #expect(half?.hasPrefix("partial: left " + r.fx.url("home/feat").path) == true)
+        let logs = try FileManager.default.contentsOfDirectory(at: r.fx.url("log"), includingPropertiesForKeys: nil).map { try String(contentsOf: $0, encoding: .utf8) }
+        #expect(logs.contains { $0.contains("partial") && $0.contains("\"branch\" : \"feat\"") })
         // Alvo adulterado: outra pasta no lugar da worktree.
         let bad = AgentsTarget(id: t[0].id, urls: [r.repo], modified: nil, root: t[0].root, size: 0, kind: t[0].kind)
         #expect(reason(await remover(r).remove([bad], mode: .permanent)) == "kept: protected")
         #expect(exists(r.repo))
+    }
+}
+
+@Suite struct PermanentDeleterTests {
+    @Test func deletesReadOnlyFoldersWithoutFollowingLinks() throws {
+        let fx = FixtureTree()
+        let kept = fx.file("fora/importante.txt", bytes: 5)
+        fx.file("wt/cache/mod/a.go", bytes: 5)
+        fx.symlink("wt/cache/mod/link", to: fx.url("fora"))
+        fx.symlink("wt/arquivo", to: kept)
+        fx.chmod("wt/cache/mod", 0o555)
+        fx.chmod("wt/cache", 0o555)
+        fx.chmod("fora", 0o555)
+        try PermanentDeleter.delete(fx.url("wt"))
+        #expect(!FileManager.default.fileExists(atPath: fx.url("wt").path) && FileManager.default.fileExists(atPath: kept.path))
+        var st = stat()
+        #expect(lstat(fx.url("fora").path, &st) == 0 && st.st_mode & 0o777 == 0o555)
+        #expect(throws: PermanentDeleter.Failure.self) { try PermanentDeleter.delete(fx.url("nao-existe")) }
+        // Link no lugar da pasta: sai o link, o destino fica.
+        fx.symlink("atalho", to: fx.url("fora"))
+        try PermanentDeleter.delete(fx.url("atalho"))
+        #expect(FileManager.default.fileExists(atPath: kept.path))
     }
 }

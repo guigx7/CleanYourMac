@@ -34,9 +34,10 @@ public enum AgentsCatalog {
     static let disposableNames: Set<String> = [".DS_Store", "next-env.d.ts", ".eslintcache", "Pods", ".build"]
     static let disposableSuffixes = [".tsbuildinfo", ".log"]
 
-    static func isDisposable(_ relPath: String) -> Bool {
+    /// Os sufixos valem só para arquivos: uma pasta `resultados.log/` pode guardar dados.
+    static func isDisposable(_ relPath: String, isDirectory: Bool) -> Bool {
         let name = (relPath as NSString).lastPathComponent
-        return disposableNames.contains(name) || disposableSuffixes.contains { name.hasSuffix($0) }
+        return disposableNames.contains(name) || !isDirectory && disposableSuffixes.contains { name.hasSuffix($0) }
     }
 
     /// Nunca tocar: memória, histórico, ajustes, skills, plugins e bancos dos agentes.
