@@ -111,24 +111,24 @@ public struct WorktreeFinder: Sendable {
         guard let homeDevice = device(realHome) else { return repos }
         var stack = [realHome]
         var n = 0
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .isSymbolicLinkKey]
         while let dir = stack.popLast() {
             try autoreleasepool {
                 n += 1
                 if n == 1 || n & 0x3FF == 0, isCancelled() { throw CancellationError() }
-                guard let items = try? FileManager.default.contentsOfDirectory(
-                    at: URL(fileURLWithPath: dir, isDirectory: true), includingPropertiesForKeys: Array(keys), options: []) else { return }
-                for item in items {
-                    let name = item.lastPathComponent
+                for name in (try? FileManager.default.contentsOfDirectory(atPath: dir)) ?? [] {
+                    let path = dir + "/" + name
                     if name == ".git" {
-                        if isDirectory(item.path) { repos.append(dir) }
+                        if isDirectory(path) { repos.append(dir) }
                         continue
                     }
                     if name.hasPrefix(".") || name == "Library" || Self.prunedNames.contains(name) { continue }
                     if name == "pkg", (dir as NSString).lastPathComponent == "go" { continue }
-                    guard let v = try? item.resourceValues(forKeys: keys), v.isDirectory == true,
-                          v.isSymbolicLink != true, v.isPackage != true, device(item.path) == homeDevice else { continue }
-                    stack.append(item.path)
+                    var st = stat()
+                    guard lstat(path, &st) == 0, st.st_mode & S_IFMT == S_IFDIR, device(path) == homeDevice else { continue }
+                    // Pacote (`.app`, `.photoslibrary`…): sempre tem extensão, e perguntar ao sistema é caro.
+                    if name.contains("."), (try? URL(fileURLWithPath: path, isDirectory: true).resourceValues(forKeys: [.isPackageKey]))?
+                        .isPackage == true { continue }
+                    stack.append(path)
                 }
             }
         }

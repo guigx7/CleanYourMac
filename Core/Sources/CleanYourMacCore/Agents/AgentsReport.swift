@@ -141,6 +141,8 @@ public enum AgentsScanEvent: Sendable {
 public final class AgentsScan: Sendable {
     private let home: URL
     private let now: @Sendable () -> Date
+    /// Worktrees analisadas ao mesmo tempo.
+    static let parallelWorktrees = 4
 
     public init(home: URL = FileManager.default.homeDirectoryForCurrentUser, now: @escaping @Sendable () -> Date = { Date() }) {
         self.home = home
@@ -159,11 +161,9 @@ public final class AgentsScan: Sendable {
                     continuation.yield(.progress("folders"))
                     let git = GitTool.locate(runner: SystemCommandRunner(), fileExists: { FileManager.default.fileExists(atPath: $0) })
                     let finder = RebuildableFinder(git: git, now: date, home: home)
-                    var entries: [WorktreeEntry] = []
-                    for wt in worktrees {
-                        if cancelled() { throw CancellationError() }
-                        if let e = finder.entry(for: wt) { entries.append(e) }
-                    }
+                    let entries = BoundedMap.run(worktrees, limit: Self.parallelWorktrees, isCancelled: cancelled) { finder.entry(for: $0) }
+                        .compactMap { $0 ?? nil }
+                    if cancelled() { throw CancellationError() }
                     continuation.yield(.progress("sessions"))
                     if cancelled() { throw CancellationError() }
                     let sessions = SessionFinder(home: home, now: date, worktrees: Set(worktrees.map(\.url))).sessions()

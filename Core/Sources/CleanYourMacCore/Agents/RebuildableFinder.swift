@@ -62,11 +62,10 @@ public struct RebuildableFinder: Sendable {
         let root = worktree.url.path
         guard let candidates = candidates(for: worktree), !candidates.isEmpty else { return nil }
 
-        let sizer = FileSizer(mode: .allocated)
         // Pastas com 0 byte alocado (por exemplo `node_modules` só com links do workspace) não liberam nada: ficam de fora.
         let items = candidates.compactMap { c -> RebuildableItem? in
             let path = root + "/" + c.rel
-            let size = sizer.allocatedSize(of: URL(fileURLWithPath: path, isDirectory: true))
+            let size = FolderSizer.allocatedSize(of: URL(fileURLWithPath: path, isDirectory: true))
             guard size > 0 else { return nil }
             return RebuildableItem(url: URL(fileURLWithPath: path, isDirectory: true), worktree: worktree.url, name: c.name,
                                    size: size, modified: lstatInfo(path).map(Self.mtime))
