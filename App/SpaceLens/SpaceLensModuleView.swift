@@ -66,41 +66,31 @@ struct SpaceLensIntroView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .spaceLens, isAnimating: false)
+            ModuleScene(module: .spaceLens, stage: .idle)
         } side: {
             VStack(alignment: .leading, spacing: 18) {
-                Text("lens.intro.title").font(Theme.display(46))
+                PixelTitle("lens.intro.title", size: 46)
                 Text("lens.intro.subtitle")
-                    .font(.system(size: 17))
+                    .font(Theme.mono(14))
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach([("lens.category.map", "circle.hexagongrid.fill"), ("lens.category.hidden", "eye.fill"),
-                             ("lens.category.folders", "folder.fill")], id: \.0) { key, symbol in
-                        HStack(spacing: 14) {
-                            CategoryBadge(symbol: symbol, module: .spaceLens)
-                            Text(LocalizedStringKey(key)).font(.system(size: 15, weight: .semibold))
-                        }
-                    }
-                }
-                .padding(.top, 10)
+                AsciiTree(items: ["map", "hidden", "folders"].map { NSLocalizedString("lens.category.\($0)", comment: "") }).padding(.top, 10)
                 Menu {
                     Button {
                         model.target = .disk
                     } label: {
-                        Label(SystemVolumeInfo().usage(of: URL(fileURLWithPath: "/")).name, systemImage: "internaldrive")
+                        IconLabel(verbatim: SystemVolumeInfo().usage(of: URL(fileURLWithPath: "/")).name, symbol: "internaldrive")
                     }
                     Button("lens.target.choose") { chooseFolder() }
                 } label: {
-                    Label(targetName, systemImage: model.target == .disk ? "internaldrive" : "folder")
+                    IconLabel(verbatim: targetName, symbol: model.target == .disk ? "internaldrive" : "folder")
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                .asciiMenu()
                 .padding(.top, 8)
                 .accessibilityLabel(Text("lens.target.label"))
             }
         } action: {
-            PrimaryRoundButton(title: "cleanup.action.scan", module: .spaceLens, action: model.start)
+            PrimaryButton(title: "cleanup.action.scan", action: model.start)
         }
     }
 
@@ -119,18 +109,18 @@ struct SpaceLensScanningView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .spaceLens, isAnimating: true)
+            ModuleScene(module: .spaceLens, stage: .scan)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
-                Text("lens.scan.title").font(Theme.display(34))
+                PixelTitle("lens.scan.title", size: 34)
                 Text(String(format: NSLocalizedString("lens.scan.items", comment: ""), model.scanned.formatted()))
-                    .font(.system(size: 15, weight: .semibold))
-                    .monospacedDigit()
+                    .font(Theme.mono(13, weight: .semibold))
+
                     .contentTransition(.numericText())
                     .animation(.snappy, value: model.scanned)
             }
         } action: {
-            PrimaryRoundButton(title: "cleanup.action.stop", module: .spaceLens, action: model.stop)
+            PrimaryButton(title: "cleanup.action.stop", secondary: true, action: model.stop)
         }
     }
 }
@@ -144,15 +134,15 @@ struct SpaceLensReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Button { model.cancelReview() } label: { Label("review.back", systemImage: "chevron.left") }
+                Button { model.cancelReview() } label: { IconLabel("review.back", symbol: "chevron.left") }
                     .buttonStyle(.plain)
                     .foregroundStyle(Theme.secondaryText)
                     .keyboardShortcut(.cancelAction)
                 Spacer()
             }
-            Text("lens.review.title").font(Theme.display(30))
+            PixelTitle("lens.review.title", size: 30)
             Text("lens.review.subtitle").foregroundStyle(Theme.secondaryText)
-            GlassCard {
+            AsciiBox {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(model.selection) { node in
@@ -160,11 +150,11 @@ struct SpaceLensReviewView: View {
                                 SpaceNodeIcon(node: node).frame(width: 26, height: 26)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(node.name).lineLimit(1).truncationMode(.middle)
-                                    Text(node.path).font(.caption).foregroundStyle(Theme.secondaryText).lineLimit(1).truncationMode(.middle)
+                                    Text(node.path).font(Theme.mono(11)).foregroundStyle(Theme.secondaryText).lineLimit(1).truncationMode(.middle)
                                 }
                                 Spacer()
-                                Text(SizeFormatter.string(node.size, locale: locale)).monospacedDigit()
-                                Button { model.deselect(node) } label: { Image(systemName: "xmark.circle.fill") }
+                                Text(SizeFormatter.string(node.size, locale: locale))
+                                Button { model.deselect(node) } label: { PixelIcon(symbol: "xmark.circle.fill") }
                                     .buttonStyle(.plain)
                                     .foregroundStyle(Theme.secondaryText)
                                     .accessibilityLabel(Text(String(format: NSLocalizedString("lens.review.unselect", comment: ""), node.name)))
@@ -178,17 +168,17 @@ struct SpaceLensReviewView: View {
             HStack {
                 Text(String(format: NSLocalizedString("lens.review.total", comment: ""), model.selection.count,
                             SizeFormatter.string(model.selectionSize, locale: locale)))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(Theme.mono(13, weight: .semibold))
                 Spacer()
                 Button(role: .destructive) { model.confirmRemoval() } label: {
-                    Label("lens.action.trash", systemImage: "trash").padding(.horizontal, 8)
+                    IconLabel("lens.action.trash", symbol: "trash").padding(.horizontal, 8)
                 }
-                .buttonStyle(GlassButtonStyle(prominent: true, size: .large))
+                .buttonStyle(AsciiButtonStyle(prominent: true, size: .large))
             }
-            Text("lens.review.trashNote").font(.callout).foregroundStyle(Theme.secondaryText)
+            Text("lens.review.trashNote").font(Theme.mono(12)).foregroundStyle(Theme.secondaryText)
             if model.selectionTouchesCloud {
-                Label("lens.review.cloud", systemImage: "icloud.fill")
-                    .font(.callout.weight(.semibold))
+                IconLabel("lens.review.cloud", symbol: "icloud.fill")
+                    .font(Theme.mono(12, weight: .semibold))
                     .foregroundStyle(Color(hex: 0xFFD9A0))
             }
         }
@@ -199,11 +189,11 @@ struct SpaceLensReviewView: View {
 struct SpaceLensRemovingView: View {
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .spaceLens, isAnimating: true)
+            ModuleScene(module: .spaceLens, stage: .scan)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
-                Text("lens.removing.title").font(Theme.display(34))
-                ProgressView().controlSize(.small).tint(.white)
+                PixelTitle("lens.removing.title", size: 34)
+                AsciiSpinner()
             }
         } action: {
             EmptyView()
@@ -218,44 +208,40 @@ struct SpaceLensDoneView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .spaceLens, isAnimating: false)
+            ModuleScene(module: .spaceLens, stage: !outcome.failed.isEmpty ? .idle : .done)
         } side: {
             VStack(alignment: .leading, spacing: 14) {
-                Text(LocalizedStringKey(outcome.failed.isEmpty ? "lens.done.title" : "lens.done.partial")).font(Theme.display(38))
+                PixelTitle(outcome.failed.isEmpty ? "lens.done.title" : "lens.done.partial", size: 38)
                 Text(String(format: NSLocalizedString("lens.done.message", comment: ""), outcome.removed,
                             SizeFormatter.string(outcome.freed, locale: locale)))
-                    .font(.system(size: 16))
+                    .font(Theme.mono(13))
                     .foregroundStyle(Theme.secondaryText)
                 if model.dryRun {
-                    Label("perf.done.dryRun", systemImage: "info.circle").font(.system(size: 14)).foregroundStyle(Theme.secondaryText)
+                    IconLabel("perf.done.dryRun", symbol: "info.circle").font(Theme.mono(12.5)).foregroundStyle(Theme.secondaryText)
                 }
                 if !outcome.failed.isEmpty {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(outcome.failed.sorted { $0.key < $1.key }, id: \.key) { name, reason in
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                                    Text(FailureText.describe(reason)).font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                                    Text(name).font(Theme.mono(12, weight: .semibold)).lineLimit(1)
+                                    Text(FailureText.describe(reason)).font(Theme.mono(11.5)).foregroundStyle(Theme.secondaryText)
                                 }
                             }
                         }
                     }
                     .frame(maxHeight: 160)
                 }
-                HStack(spacing: 10) {
+                DoneButtons {
                     Button("lens.done.backToResults") { model.backToResults() }
-                        .buttonStyle(GlassButtonStyle(size: .large))
                     Button("apps.done.openTrash") {
                         NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
                     }
-                    .buttonStyle(GlassButtonStyle(size: .large))
                     Button("apps.done.log") { NSWorkspace.shared.open(CleanupLog.standard.directory) }
-                        .buttonStyle(GlassButtonStyle(size: .large))
                 }
-                .padding(.top, 6)
             }
         } action: {
-            PrimaryRoundButton(title: "results.restart", module: .spaceLens, action: model.restart)
+            PrimaryButton(title: "results.restart", action: model.restart)
         }
     }
 }

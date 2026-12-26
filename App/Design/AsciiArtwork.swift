@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Cena do módulo em ASCII. Módulos ainda sem animação gravada usam o disco antigo.
+/// Cena do módulo em ASCII.
 struct ModuleScene: View {
     var module: AppModule
     var stage: AsciiStage
@@ -15,8 +15,6 @@ struct ModuleScene: View {
                 .aspectRatio(1.12, contentMode: .fit)
                 .frame(maxWidth: 700)
                 .accessibilityHidden(true)
-        } else {
-            ModuleArtwork(module: module, isAnimating: stage == .scan)
         }
     }
 }

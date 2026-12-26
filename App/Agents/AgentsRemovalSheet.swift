@@ -4,18 +4,19 @@ import CleanYourMacCore
 /// Selo do estado de uma worktree.
 struct AgentsStatusBadge: View {
     var status: WorktreeStatus
+    @Environment(\.palette) private var palette
 
     private var color: Color {
         switch status {
-        case .inUse: .orange
-        case .pending: .red
-        case .finished: .green
-        case .idle: .secondary
+        case .inUse: Theme.warning
+        case .pending: Theme.danger
+        case .finished: palette.accent
+        case .idle: Theme.secondaryText
         }
     }
 
     var body: some View {
-        AgentsBadge(text: AgentsText.status(status), color: color, help: LocalizedStringKey.dynamic("agents.status.\(status.rawValue).help"))
+        AgentsBadge(text: AgentsText.status(status), color: color, filled: status == .finished, help: LocalizedStringKey.dynamic("agents.status.\(status.rawValue).help"))
     }
 }
 
@@ -27,28 +28,26 @@ struct AgentsRemovalSheet: View {
     private var permanent: Bool { model.removalMode == .permanent }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(verbatim: title).font(.title2.weight(.semibold))
-            Picker("agents.mode", selection: $model.removalMode) {
-                Text("agents.mode.trash").tag(RemovalMode.trash)
-                Text("agents.mode.permanent").tag(RemovalMode.permanent)
+        DialogFrame(width: 580) {
+            Text(verbatim: title).font(Theme.display(24)).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 10) {
+                AsciiRadio(title: "agents.mode.trash", selected: !permanent) { model.removalMode = .trash }
+                AsciiRadio(title: "agents.mode.permanent", selected: permanent) { model.removalMode = .permanent }
             }
-            .pickerStyle(.radioGroup)
-            .labelsHidden()
-            Label(permanent ? "agents.confirm.permanent" : "agents.confirm.trash",
-                  systemImage: permanent ? "exclamationmark.triangle.fill" : "trash")
-                .foregroundStyle(permanent ? Color.red : .secondary)
+            IconLabel(permanent ? "agents.confirm.permanent" : "agents.confirm.trash",
+                  symbol: permanent ? "exclamationmark.triangle.fill" : "trash")
+                .foregroundStyle(permanent ? Theme.danger : Theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             if !notes.isEmpty || !onlyHere.isEmpty {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         if !onlyHere.isEmpty {
                             VStack(alignment: .leading, spacing: 4) {
-                                Label(permanent ? "agents.confirm.onlyHere.permanent" : "agents.confirm.onlyHere",
-                                      systemImage: "exclamationmark.triangle.fill")
-                                    .foregroundStyle(.orange)
+                                IconLabel(permanent ? "agents.confirm.onlyHere.permanent" : "agents.confirm.onlyHere",
+                                      symbol: "exclamationmark.triangle.fill")
+                                    .foregroundStyle(Theme.warning)
                                 ForEach(onlyHere, id: \.self) { path in
-                                    Text(verbatim: path).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle).help(Text(verbatim: path))
+                                    Text(verbatim: path).font(Theme.mono(12)).lineLimit(1).truncationMode(.middle).help(Text(verbatim: path))
                                 }
                             }
                         }
@@ -60,22 +59,31 @@ struct AgentsRemovalSheet: View {
             }
             HStack {
                 Spacer()
-                Button("common.cancel", role: .cancel) { model.confirmingRemoval = false }.keyboardShortcut(.cancelAction)
+                Button { model.confirmingRemoval = false } label: { returnLabel("common.cancel", shown: permanent) }
+                    .buttonStyle(AsciiButtonStyle(size: .large))
+                    // Apagar em definitivo pede um clique: ali, o Return cancela.
+                    .keyboardShortcut(permanent ? .defaultAction : .cancelAction)
+                    .background {
+                        if permanent {
+                            Button("") { model.confirmingRemoval = false }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
+                        }
+                    }
                 if permanent {
-                    // Sem atalho do Return: apagar em definitivo pede um clique.
                     Button("agents.action.delete", role: .destructive) { model.confirmRemoval() }
-                        .buttonStyle(.borderedProminent).tint(.red)
+                        .buttonStyle(AsciiButtonStyle(danger: true, size: .large))
                 } else {
-                    Button("agents.action.trash") { model.confirmRemoval() }
-                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                    Button { model.confirmRemoval() } label: { returnLabel("agents.action.trash", shown: true) }
+                        .buttonStyle(AsciiButtonStyle(prominent: true, size: .large)).keyboardShortcut(.defaultAction)
                 }
             }
         }
-        .padding(24)
-        .frame(width: 520)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .foregroundStyle(.primary)
-        .tint(Theme.agentsTint)
+    }
+
+    private func returnLabel(_ key: LocalizedStringKey, shown: Bool) -> some View {
+        HStack(spacing: 10) {
+            Text(key)
+            if shown { Text(verbatim: "↵").opacity(0.6).accessibilityHidden(true) }
+        }
     }
 
     private var title: String {

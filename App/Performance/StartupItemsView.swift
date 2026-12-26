@@ -22,26 +22,26 @@ struct StartupItemsView: View {
                 } label: {
                     Text("perf.select")
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                .asciiMenu()
                 .padding(.trailing, 20)
                 .padding(.bottom, 10)
             }
             if model.visibleItems.isEmpty {
                 Spacer()
-                Text("perf.items.empty").foregroundStyle(.secondary)
+                Text("perf.items.empty").foregroundStyle(Theme.secondaryText)
                 Spacer()
             } else {
-                List {
+                AsciiList {
                     let on = filtered(model.enabledVisibleItems), off = filtered(model.disabledVisibleItems)
                     if !on.isEmpty {
                         Section { ForEach(on) { StartupItemRow(item: $0, model: model) } }
                     }
                     if !off.isEmpty {
-                        Section("perf.items.disabled") { ForEach(off) { StartupItemRow(item: $0, model: model) } }
+                        Section { ForEach(off) { StartupItemRow(item: $0, model: model) } } header: {
+                            Text("perf.items.disabled").font(Theme.mono(12, weight: .semibold))
+                        }
                     }
                 }
-                .listStyle(.inset)
             }
         }
     }
@@ -61,21 +61,21 @@ struct StartupItemRow: View {
                          set: { if $0 { model.selectedItems.insert(item.id) } else { model.selectedItems.remove(item.id) } })
         HStack(spacing: 12) {
             Toggle(isOn: on) { EmptyView() }
-                .toggleStyle(.checkbox)
+                .toggleStyle(AsciiCheckboxStyle())
                 .accessibilityLabel(Text(item.name))
             Image(nsImage: icon).resizable().frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name).lineLimit(1).truncationMode(.middle)
-                Text(LocalizedStringKey.dynamic("perf.kind.\(item.kind.rawValue)")).font(.caption).foregroundStyle(.secondary)
+                Text(item.name).font(Theme.mono(12.5)).lineLimit(1).truncationMode(.middle)
+                Text(LocalizedStringKey.dynamic("perf.kind.\(item.kind.rawValue)")).font(Theme.mono(11)).foregroundStyle(Theme.secondaryText)
             }
             .help(Text(item.plist?.path ?? item.program?.path ?? item.name))
             Spacer()
             if item.state == .disabled {
-                Text("perf.items.state.disabled").font(.caption).foregroundStyle(.secondary)
+                Text("perf.items.state.disabled").font(Theme.mono(11)).foregroundStyle(Theme.secondaryText)
             }
             if let path = item.plist ?? item.program, FileManager.default.fileExists(atPath: path.path) {
-                Button { NSWorkspace.shared.activateFileViewerSelecting([path]) } label: { Image(systemName: "magnifyingglass") }
-                    .buttonStyle(.borderless)
+                Button { NSWorkspace.shared.activateFileViewerSelecting([path]) } label: { PixelIcon(symbol: "magnifyingglass") }
+                    .buttonStyle(.plain)
                     .help(Text("apps.reveal"))
             }
         }
@@ -93,13 +93,14 @@ struct StartupFooterButtons: View {
             ForEach(model.footerActions, id: \.self) { action in
                 switch action {
                 case .remove:
-                    Button(role: .destructive) { model.requestStartup(.remove) } label: { Text("perf.action.remove").frame(minWidth: 80) }
-                        .buttonStyle(.borderedProminent)
+                    Button(role: .destructive) { model.requestStartup(.remove) } label: { Text("perf.action.remove") }
+                        .buttonStyle(AsciiButtonStyle(danger: true, size: .large))
                         .disabled(none)
                 case .disable, .enable:
                     Button { model.requestStartup(action) } label: {
-                        Text(LocalizedStringKey.dynamic("perf.action.\(PerformancePrompts.key(action))")).frame(minWidth: 80)
+                        Text(LocalizedStringKey.dynamic("perf.action.\(PerformancePrompts.key(action))"))
                     }
+                    .buttonStyle(AsciiButtonStyle(prominent: action == .disable, size: .large))
                     .disabled(none)
                 }
             }

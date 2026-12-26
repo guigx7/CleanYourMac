@@ -49,44 +49,35 @@ struct ClutterIntroView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .clutter, isAnimating: false)
+            ModuleScene(module: .clutter, stage: .idle)
         } side: {
             VStack(alignment: .leading, spacing: 18) {
-                Text("clutter.intro.title").font(Theme.display(46))
+                PixelTitle("clutter.intro.title", size: 46)
                 Text("clutter.intro.subtitle")
-                    .font(.system(size: 17))
+                    .font(Theme.mono(14))
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(ClutterCategory.allCases, id: \.self) { c in
-                        HStack(spacing: 14) {
-                            CategoryBadge(symbol: c.symbol, module: .clutter)
-                            Text(LocalizedStringKey.dynamic("clutter.category.\(c.rawValue)")).font(.system(size: 15, weight: .semibold))
-                        }
-                    }
-                }
-                .padding(.top, 10)
+                AsciiTree(items: ClutterCategory.allCases.map { NSLocalizedString("clutter.category.\($0.rawValue)", comment: "") }).padding(.top, 10)
                 targetPicker.padding(.top, 8)
             }
         } action: {
-            PrimaryRoundButton(title: "cleanup.action.scan", module: .clutter, action: model.start)
+            PrimaryButton(title: "cleanup.action.scan", action: model.start)
         }
     }
 
     /// Pasta pessoal (com Downloads por app e a fototeca) ou uma pasta escolhida.
     private var targetPicker: some View {
         HStack(spacing: 10) {
-            Image(systemName: "folder.fill").foregroundStyle(Theme.secondaryText)
+            PixelIcon(symbol: "folder.fill").foregroundStyle(Theme.secondaryText)
             Menu {
                 Button("clutter.target.home") { model.choose(folder: nil) }
                 Button("clutter.target.choose") { chooseFolder() }
             } label: {
                 Text(verbatim: targetName)
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+            .asciiMenu()
         }
-        .font(.system(size: 14, weight: .medium))
+        .font(Theme.mono(12.5, weight: .medium))
     }
 
     private var targetName: String {
@@ -111,17 +102,17 @@ struct ClutterScanningView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .clutter, isAnimating: true)
+            ModuleScene(module: .clutter, stage: .scan)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
-                Text("clutter.scan.title").font(Theme.display(34))
+                PixelTitle("clutter.scan.title", size: 34)
                 Text(LocalizedStringKey.dynamic("clutter.scan.step.\(model.scanStep ?? "files")"))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(Theme.mono(13, weight: .semibold))
                     .contentTransition(.opacity)
                     .animation(.easeInOut(duration: 0.25), value: model.scanStep)
             }
         } action: {
-            PrimaryRoundButton(title: "cleanup.action.stop", module: .clutter, action: model.stop)
+            PrimaryButton(title: "cleanup.action.stop", secondary: true, action: model.stop)
         }
     }
 }
@@ -131,14 +122,14 @@ struct ClutterNothingFoundView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .clutter, isAnimating: false)
+            ModuleScene(module: .clutter, stage: .done)
         } side: {
             VStack(alignment: .leading, spacing: 14) {
-                Text("clutter.nothing.title").font(Theme.display(40))
-                Text("clutter.nothing.message").font(.system(size: 17)).foregroundStyle(Theme.secondaryText)
+                PixelTitle("clutter.nothing.title", size: 40)
+                Text("clutter.nothing.message").font(Theme.mono(14)).foregroundStyle(Theme.secondaryText)
             }
         } action: {
-            PrimaryRoundButton(title: "results.restart", module: .clutter, action: model.restart)
+            PrimaryButton(title: "results.restart", action: model.restart)
         }
     }
 }
@@ -146,11 +137,11 @@ struct ClutterNothingFoundView: View {
 struct ClutterRemovingView: View {
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .clutter, isAnimating: true)
+            ModuleScene(module: .clutter, stage: .scan)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
-                Text("clutter.removing.title").font(Theme.display(34))
-                ProgressView().controlSize(.small).tint(.white)
+                PixelTitle("clutter.removing.title", size: 34)
+                AsciiSpinner()
             }
         } action: {
             EmptyView()
@@ -168,12 +159,12 @@ struct ClutterDoneView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .clutter, isAnimating: false)
+            ModuleScene(module: .clutter, stage: failed ? .idle : .done)
         } side: {
             VStack(alignment: .leading, spacing: 14) {
-                Text(LocalizedStringKey(failed ? "clutter.done.partial.title" : "clutter.done.title")).font(Theme.display(38))
+                PixelTitle(failed ? "clutter.done.partial.title" : "clutter.done.title", size: 38)
                 Text(summary)
-                    .font(.system(size: 16))
+                    .font(Theme.mono(13))
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 if failed {
@@ -183,33 +174,26 @@ struct ClutterDoneView: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(verbatim: name.hasPrefix("/") ? (name as NSString).abbreviatingWithTildeInPath
                                          : NSLocalizedString("clutter.similar.photo", comment: ""))
-                                        .font(.system(size: 12, design: .monospaced)).lineLimit(1).truncationMode(.head)
-                                    Text(FailureText.describe(reason)).font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                                        .font(Theme.mono(11.5)).lineLimit(1).truncationMode(.head)
+                                    Text(FailureText.describe(reason)).font(Theme.mono(11.5)).foregroundStyle(Theme.secondaryText)
                                 }
                             }
                         }
                     }
                     .frame(maxHeight: 180)
                 }
-                HStack(spacing: 10) {
+                DoneButtons {
                     if !(model.report?.isEmpty ?? true) {
                         Button("clutter.done.reviewMore") { model.reviewMore() }
-                            .buttonStyle(GlassButtonStyle(prominent: true, size: .large))
-                            .fixedSize()
                     }
                     Button("apps.done.openTrash") {
                         NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
                     }
-                    .buttonStyle(GlassButtonStyle(size: .large))
-                    .fixedSize()
                     Button("apps.done.log") { NSWorkspace.shared.open(CleanupLog.standard.directory) }
-                        .buttonStyle(GlassButtonStyle(size: .large))
-                        .fixedSize()
                 }
-                .padding(.top, 6)
             }
         } action: {
-            PrimaryRoundButton(title: "results.restart", module: .clutter, action: model.restart)
+            PrimaryButton(title: "results.restart", action: model.restart)
         }
     }
 
@@ -236,10 +220,10 @@ enum ClutterDebugAutomation {
         if let section = ClutterFlowModel.Section(rawValue: target) {
             model.openManager(section, autoselect: env["CYM_CLUTTER_AUTOSELECT"] == "1")
         }
-        if target == "done" {
+        if target == "done" || target == "confirm" {
             model.openManager(.duplicates, autoselect: true)
             model.requestRemoval()
-            model.confirmRemoval()
+            if target == "done" { model.confirmRemoval() }
         }
     }
 }

@@ -1,60 +1,82 @@
 import SwiftUI
 
-/// Tokens visuais do app.
+/// Cores de um módulo: fundo chapado, barra lateral e destaque.
+struct ModulePalette: Equatable {
+    let background: Color
+    let side: Color
+    let accent: Color
+}
+
+/// Tokens visuais do app: tudo é letra, sobre um fundo chapado na cor do módulo.
 enum Theme {
-    static func gradient(for module: AppModule) -> LinearGradient {
-        let colors: [Color] = switch module {
-        case .cleanup: [Color(hex: 0x0E3A1F), Color(hex: 0x2F6B2A), Color(hex: 0x8FB339)]
-        case .performance: [Color(hex: 0x5A1A0C), Color(hex: 0xA2401A), Color(hex: 0xE08A3C)]
-        case .applications: [Color(hex: 0x15175E), Color(hex: 0x2A3FB0), Color(hex: 0x4F86E6)]
-        case .clutter: [Color(hex: 0x06343A), Color(hex: 0x0E6A72), Color(hex: 0x2FB3B0)]
-        case .agents: [Color(hex: 0x111A33), Color(hex: 0x2B3A67), Color(hex: 0x5C6FB1)]
-        case .spaceLens: [Color(hex: 0x1E0B4A), Color(hex: 0x4A1FA0), Color(hex: 0x7B55E0)]
+    static func palette(for module: AppModule) -> ModulePalette {
+        let (background, side, accent): (UInt32, UInt32, UInt32) = switch module {
+        case .cleanup: (0x13351F, 0x0D2616, 0x9FE35F)
+        case .performance: (0x4A1A0D, 0x351208, 0xFFB06A)
+        case .applications: (0x171C6B, 0x10144F, 0x8FBCFF)
+        case .clutter: (0x083E44, 0x052D32, 0x6FE9DC)
+        case .agents: (0x18213F, 0x10172E, 0x9FB4FF)
+        case .spaceLens: (0x271059, 0x1B0A42, 0xB79CFF)
         }
-        return LinearGradient(colors: colors, startPoint: .bottomLeading, endPoint: .topTrailing)
+        return ModulePalette(background: Color(hex: background), side: Color(hex: side), accent: Color(hex: accent))
     }
 
-    /// Cor de destaque do módulo, usada em brilhos e no botão principal.
-    static func accent(for module: AppModule) -> Color {
-        switch module {
-        case .cleanup: Color(hex: 0x9BD15A)
-        case .performance: Color(hex: 0xF2A65A)
-        case .applications: Color(hex: 0x7FB2FF)
-        case .clutter: Color(hex: 0x6FE3D8)
-        case .agents: Color(hex: 0x9DB0F0)
-        case .spaceLens: Color(hex: 0xA98BFF)
+    static func accent(for module: AppModule) -> Color { palette(for: module).accent }
+
+    /// Texto sobre a cor de destaque.
+    static let onAccent = Color(hex: 0x0B0B0E)
+    static let line = Color.white.opacity(0.24)
+    static let frame = Color.white.opacity(0.5)
+    static let secondaryText = Color.white.opacity(0.74)
+    static let warning = Color(hex: 0xFFD45E)
+    static let danger = Color(hex: 0xFF8A7A)
+
+    /// Títulos e números grandes, em pixel. A Jersey 15 é miúda para o corpo: o fator iguala à altura das outras letras.
+    static func display(_ size: CGFloat) -> Font { .custom("Jersey15-Regular", fixedSize: size * 1.27) }
+
+    /// Todo o resto.
+    static func mono(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        let face = switch weight {
+        case .medium: "Medium"
+        case .semibold: "SemiBold"
+        case .bold: "Bold"
+        default: "Regular"
         }
+        return .custom("GeistMono-" + face, fixedSize: size)
     }
 
-    /// Tom escuro do botão principal de cada módulo.
-    static func deep(for module: AppModule) -> Color {
-        switch module {
-        case .cleanup: Color(hex: 0x2F6B2A)
-        case .performance: Color(hex: 0xA2401A)
-        case .applications: Color(hex: 0x2A3FB0)
-        case .clutter: Color(hex: 0x0E6A72)
-        case .agents: Color(hex: 0x2B3A67)
-        case .spaceLens: Color(hex: 0x4A1FA0)
-        }
+    /// Largura de uma letra da Geist Mono em relação ao corpo.
+    static let monoAdvance: CGFloat = 0.6
+}
+
+private struct PaletteKey: EnvironmentKey {
+    static let defaultValue = Theme.palette(for: .cleanup)
+}
+
+extension EnvironmentValues {
+    /// Cores do módulo em que a tela está.
+    var palette: ModulePalette {
+        get { self[PaletteKey.self] }
+        set { self[PaletteKey.self] = newValue }
     }
+}
 
-    /// Tinta das telas claras do Gerenciador de Aplicativos.
-    static let appsTint = Color(hex: 0x2F62D8)
-    static let perfTint = Color(hex: 0xC4521F)
-    static let lensTint = Color(hex: 0x6A44D8)
-    static let clutterTint = Color(hex: 0x0E8A8F)
-    static let agentsTint = Color(hex: 0x4A5C9E)
+/// Fundo, letra e cores do módulo numa tela, folha ou janela inteira.
+private struct ModuleSurface: ViewModifier {
+    @Environment(\.palette) private var palette
 
-    /// Tinta das telas claras (Gerenciador de Limpeza).
-    static let reviewTint = Color(hex: 0x2E8B47)
-
-    static let glassFill = Color.white.opacity(0.10)
-    static let glassStroke = Color.white.opacity(0.18)
-    static let secondaryText = Color.white.opacity(0.72)
-
-    static func display(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight, design: .rounded)
+    func body(content: Content) -> some View {
+        content
+            .background(palette.background)
+            .foregroundStyle(.white)
+            .font(Theme.mono(12.5))
+            .tint(palette.accent)
+            .environment(\.colorScheme, .dark)
     }
+}
+
+extension View {
+    func moduleSurface() -> some View { modifier(ModuleSurface()) }
 }
 
 extension Color {

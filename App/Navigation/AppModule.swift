@@ -19,14 +19,14 @@ enum AppModule: String, CaseIterable, Identifiable {
         }
     }
 
-    var symbol: String {
+    var icon: PixelArt {
         switch self {
-        case .cleanup: "sparkles"
-        case .performance: "bolt.fill"
-        case .applications: "square.grid.2x2.fill"
-        case .clutter: "doc.on.doc.fill"
-        case .agents: "cpu"
-        case .spaceLens: "circle.hexagongrid.fill"
+        case .cleanup: .broom
+        case .performance: .gauge
+        case .applications: .apps
+        case .clutter: .photos
+        case .agents: .robot
+        case .spaceLens: .lens
         }
     }
 }

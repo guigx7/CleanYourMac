@@ -29,36 +29,32 @@ struct UninstallerView: View {
         let counts = AppFilter.counts(apps: report?.apps ?? [], selected: model.selection.selectedAppIDs, now: now)
         let stores = AppStore.allCases.map(AppFilter.store).filter { counts[$0] != nil }
         let vendors = AppVendor.allCases.map(AppFilter.vendor).filter { counts[$0] != nil }
-        return List(selection: Binding(get: { model.filter }, set: { if let f = $0 { model.filter = f } })) {
-            Section {
-                ForEach([AppFilter.all, .unused, .selected], id: \.self) { row($0, counts) }
-            } header: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("apps.section.uninstaller").font(.headline)
-                    Text("apps.uninstaller.description").font(.caption).foregroundStyle(.secondary)
-                }
-                .padding(.bottom, 6)
-            }
+        return NavColumn {
+            NavHeader(title: "apps.section.uninstaller", detail: "apps.uninstaller.description")
+            ForEach([AppFilter.all, .unused, .selected], id: \.self) { row($0, counts) }
             if !stores.isEmpty {
-                Section("apps.filter.stores") { ForEach(stores, id: \.self) { row($0, counts) } }
+                NavHeader(title: "apps.filter.stores")
+                ForEach(stores, id: \.self) { row($0, counts) }
             }
             if !vendors.isEmpty {
-                Section("apps.filter.vendors") { ForEach(vendors, id: \.self) { row($0, counts) } }
+                NavHeader(title: "apps.filter.vendors")
+                ForEach(vendors, id: \.self) { row($0, counts) }
             }
             if counts[.audioPlugins] != nil {
-                Section("apps.filter.plugins") { row(.audioPlugins, counts) }
+                NavHeader(title: "apps.filter.plugins")
+                row(.audioPlugins, counts)
             }
         }
-        .listStyle(.sidebar)
     }
 
     private func row(_ f: AppFilter, _ counts: [AppFilter: Int]) -> some View {
-        HStack {
-            Text(f.title)
-            Spacer()
-            Text("\(counts[f] ?? 0)").foregroundStyle(.secondary).monospacedDigit()
+        NavRow(selected: model.filter == f) { model.filter = f } label: {
+            HStack {
+                Text(f.title)
+                Spacer()
+                Text(verbatim: "\(counts[f] ?? 0)").opacity(0.75)
+            }
         }
-        .tag(f)
     }
 
     // MARK: Lista
@@ -75,18 +71,17 @@ struct UninstallerView: View {
         let rows = visible
         if rows.isEmpty {
             VStack(spacing: 10) {
-                Image(systemName: "square.grid.2x2").font(.system(size: 36)).foregroundStyle(.secondary)
+                PixelIcon(.apps, size: 39).foregroundStyle(Theme.secondaryText)
                 Text(LocalizedStringKey(model.filter == .unused ? "apps.empty.unused" : model.filter == .selected ? "apps.empty.selected" : "apps.empty.all"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            List {
+            AsciiList {
                 ForEach(rows, id: \.0.id) { app, item in
                     appRows(app, model.displayedItem(for: item), original: item)
                 }
             }
-            .listStyle(.inset)
         }
     }
 
@@ -120,26 +115,25 @@ struct UninstallerView: View {
     private func modePicker(_ app: AppRecord, _ item: JunkItem) -> some View {
         let isReset = model.resetApps.contains(app.id)
         return HStack {
-            Picker("", selection: Binding(get: { isReset }, set: { on in
-                // A linha muda de id ao trocar de modo; mantém aberta.
-                let before = model.displayedItem(for: item).id
-                model.setReset(on, for: item)
-                let after = model.displayedItem(for: item).id
-                if expanded.contains(before) { expanded.insert(after) }
-            })) {
-                Text("apps.mode.uninstall").tag(false)
-                Text("apps.mode.reset").tag(true)
+            HStack(spacing: 16) {
+                AsciiRadio(title: "apps.mode.uninstall", selected: !isReset) { setReset(false, item) }
+                AsciiRadio(title: "apps.mode.reset", selected: isReset) { setReset(true, item) }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
             .disabled(app.isSelf)
             Text(LocalizedStringKey(app.isSelf ? "apps.mode.self" : app.isProtected ? "apps.mode.protected" : isReset ? "apps.mode.reset.hint" : "apps.mode.uninstall.hint"))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(Theme.mono(11))
+                .foregroundStyle(Theme.secondaryText)
             Spacer()
         }
         .padding(.leading, 26)
         .padding(.vertical, 4)
+    }
+
+    private func setReset(_ on: Bool, _ item: JunkItem) {
+        // A linha muda de id ao trocar de modo; mantém aberta.
+        let before = model.displayedItem(for: item).id
+        model.setReset(on, for: item)
+        let after = model.displayedItem(for: item).id
+        if expanded.contains(before) { expanded.insert(after) }
     }
 }

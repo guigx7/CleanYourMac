@@ -11,21 +11,32 @@ struct ClutterManagerView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            topBar
+            ManagerTopBar(title: "clutter.manager.title", search: $search, onBack: model.closeManager) {
+                Menu {
+                    ForEach(ClutterSort.allCases, id: \.self) { key in
+                        Button { sort = key } label: {
+                            if sort == key { Label(key.title, systemImage: "checkmark") } else { Text(key.title) }
+                        }
+                    }
+                } label: {
+                    Text("review.sort") + Text(verbatim: ": ") + Text(sort.title).foregroundColor(Theme.accent(for: .clutter))
+                }
+                .asciiMenu()
+            }
             Divider()
             HStack(spacing: 0) {
-                List(ClutterFlowModel.Section.allCases, id: \.self,
-                     selection: Binding(get: { model.section }, set: { if let s = $0 { model.section = s } })) { s in
-                    HStack {
-                        Label(LocalizedStringKey.dynamic("clutter.section.\(s.rawValue)"),
-                              systemImage: ClutterCategory(rawValue: s.rawValue)?.symbol ?? "doc")
-                        Spacer()
-                        Text(verbatim: SizeFormatter.string(size(of: s), locale: locale)).foregroundStyle(.secondary).monospacedDigit()
+                NavColumn {
+                    ForEach(ClutterFlowModel.Section.allCases, id: \.self) { s in
+                        NavRow(selected: model.section == s) { model.section = s } label: {
+                            HStack {
+                                IconLabel(LocalizedStringKey.dynamic("clutter.section.\(s.rawValue)"), symbol: ClutterCategory(rawValue: s.rawValue)?.symbol ?? "doc")
+                                Spacer()
+                                Text(verbatim: SizeFormatter.string(size(of: s), locale: locale)).opacity(0.75)
+                            }
+                        }
                     }
-                    .padding(.vertical, 5)
                 }
-                .listStyle(.sidebar)
-                .frame(width: 230)
+                .frame(width: 270)
                 Divider()
                 switch model.section {
                 case .largeOld: LargeOldSectionView(model: model, search: search, sort: sort)
@@ -37,9 +48,7 @@ struct ClutterManagerView: View {
             Divider()
             footer
         }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .foregroundStyle(.primary)
-        .tint(Theme.clutterTint)
+        .moduleSurface()
         .clutterPrompts(model)
     }
 
@@ -53,49 +62,13 @@ struct ClutterManagerView: View {
         }
     }
 
-    private var topBar: some View {
-        HStack(spacing: 12) {
-            Button { model.closeManager() } label: { Label("review.back", systemImage: "chevron.left") }
-                .buttonStyle(.borderless)
-                .keyboardShortcut(.cancelAction)
-            Spacer()
-            Text("clutter.manager.title").font(.headline)
-            Spacer()
-            TextField("review.search", text: $search)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 210)
-            Menu {
-                ForEach(ClutterSort.allCases, id: \.self) { key in
-                    Button { sort = key } label: {
-                        if sort == key { Label(key.title, systemImage: "checkmark") } else { Text(key.title) }
-                    }
-                }
-            } label: {
-                Text("review.sort") + Text(verbatim: ": ") + Text(sort.title).foregroundColor(Theme.clutterTint)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-    }
 
     private var footer: some View {
-        let count = model.selectedCount
-        return HStack(spacing: 14) {
-            Spacer()
-            Text(String(format: NSLocalizedString(count == 1 ? "review.selection.one" : "review.selection.other", comment: ""), count))
-            Divider().frame(height: 16)
-            AnimatedBytes(bytes: model.selectedSize).foregroundStyle(.secondary)
-            Spacer()
-            Button { model.requestRemoval() } label: { Text("clutter.action.remove").frame(minWidth: 90) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+        ManagerFooter(count: model.selectedCount, bytes: model.selectedSize) {
+            Button("clutter.action.remove") { model.requestRemoval() }
+                .buttonStyle(AsciiButtonStyle(prominent: true, size: .large))
                 .disabled(!model.canRemove)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(.bar)
     }
 }
 
@@ -114,8 +87,7 @@ struct ClutterPickMenu: View {
         } label: {
             Text("clutter.pick.label")
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
+        .asciiMenu()
     }
 }
 
@@ -142,34 +114,30 @@ struct LargeOldSectionView: View {
     private var filterColumn: some View {
         let totals = LargeOldFilter.totals(items, selected: model.selection, now: now)
         func rows(_ filters: [LargeOldFilter]) -> [LargeOldFilter] { filters.filter { totals[$0] != nil } }
-        return List(selection: Binding(get: { filter }, set: { if let f = $0 { filter = f } })) {
-            Section {
-                ForEach([LargeOldFilter.all, .selected], id: \.self) { row($0, totals) }
-            } header: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("clutter.section.largeOld").font(.headline)
-                    Text("clutter.section.largeOld.description").font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.bottom, 6)
-            }
-            let kinds = rows(LargeOldFiles.Kind.allCases.map(LargeOldFilter.kind))
-            if !kinds.isEmpty { Section("clutter.filter.byKind") { ForEach(kinds, id: \.self) { row($0, totals) } } }
-            let sizes = rows(LargeOldFiles.SizeBucket.allCases.reversed().map(LargeOldFilter.size))
-            if !sizes.isEmpty { Section("clutter.filter.bySize") { ForEach(sizes, id: \.self) { row($0, totals) } } }
-            let ages = rows(LargeOldFiles.AccessAge.allCases.reversed().map(LargeOldFilter.age))
-            if !ages.isEmpty { Section("clutter.filter.byAccess") { ForEach(ages, id: \.self) { row($0, totals) } } }
+        return NavColumn {
+            NavHeader(title: "clutter.section.largeOld", detail: "clutter.section.largeOld.description")
+            ForEach([LargeOldFilter.all, .selected], id: \.self) { row($0, totals) }
+            group("clutter.filter.byKind", rows(LargeOldFiles.Kind.allCases.map(LargeOldFilter.kind)), totals)
+            group("clutter.filter.bySize", rows(LargeOldFiles.SizeBucket.allCases.reversed().map(LargeOldFilter.size)), totals)
+            group("clutter.filter.byAccess", rows(LargeOldFiles.AccessAge.allCases.reversed().map(LargeOldFilter.age)), totals)
         }
-        .listStyle(.sidebar)
+    }
+
+    @ViewBuilder private func group(_ title: LocalizedStringKey, _ filters: [LargeOldFilter], _ totals: [LargeOldFilter: Int64]) -> some View {
+        if !filters.isEmpty {
+            NavHeader(title: title)
+            ForEach(filters, id: \.self) { row($0, totals) }
+        }
     }
 
     private func row(_ f: LargeOldFilter, _ totals: [LargeOldFilter: Int64]) -> some View {
-        HStack {
-            Text(verbatim: f.title)
-            Spacer()
-            Text(verbatim: SizeFormatter.string(totals[f] ?? 0, locale: locale)).foregroundStyle(.secondary).monospacedDigit()
+        NavRow(selected: filter == f) { filter = f } label: {
+            HStack {
+                Text(verbatim: f.title)
+                Spacer()
+                Text(verbatim: SizeFormatter.string(totals[f] ?? 0, locale: locale)).opacity(0.75)
+            }
         }
-        .tag(f)
     }
 
     @ViewBuilder private var list: some View {
@@ -178,23 +146,22 @@ struct LargeOldSectionView: View {
         if rows.isEmpty {
             ModuleEmptyView(symbol: "archivebox", text: "clutter.empty")
         } else {
-            List {
+            AsciiList {
                 HStack {
                     let ids = rows.map(\.url.path)
                     let all = ids.allSatisfy(model.selection.contains)
                     TriStateCheckbox(state: all ? .on : ids.contains(where: model.selection.contains) ? .mixed : .off,
-                                     tint: Theme.clutterTint, label: NSLocalizedString("clutter.selectAll", comment: "")) {
+                                     label: NSLocalizedString("clutter.selectAll", comment: "")) {
                         model.setAll(ids, selected: !all)
                     }
-                    Text("clutter.selectAll").foregroundStyle(.secondary)
+                    Text("clutter.selectAll").font(Theme.mono(12)).foregroundStyle(Theme.secondaryText)
                     Spacer()
                 }
                 ForEach(rows, id: \.url) { f in
                     ModuleFileRow(url: f.url, size: f.size, date: f.accessed, dateHelp: "clutter.date.accessed",
-                                  selected: model.isSelected(f.url.path), tint: Theme.clutterTint) { model.toggle(f.url.path) }
+                                  selected: model.isSelected(f.url.path)) { model.toggle(f.url.path) }
                 }
             }
-            .listStyle(.inset)
         }
     }
 }
@@ -218,10 +185,9 @@ struct DuplicatesSectionView: View {
                         }
                     }
                 } label: {
-                    Text("clutter.filter.show") + Text(verbatim: " ") + Text(verbatim: filter.title).foregroundColor(Theme.clutterTint)
+                    Text("clutter.filter.show") + Text(verbatim: " ") + Text(verbatim: filter.title).foregroundColor(Theme.accent(for: .clutter))
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                .asciiMenu()
             }
             Divider()
             list
@@ -235,12 +201,11 @@ struct DuplicatesSectionView: View {
         if groups.isEmpty {
             ModuleEmptyView(symbol: "doc.on.doc", text: "clutter.empty")
         } else {
-            List {
+            AsciiList {
                 ForEach(groups) { g in
                     let ids = g.files.map(\.url.path)
                     ModuleGroupRow(title: g.name, size: g.totalSize, count: g.files.count,
                                    selectedCount: ids.filter(model.selection.contains).count, expanded: expanded.contains(g.id),
-                                   tint: Theme.clutterTint,
                                    onExpand: { toggle(g.id) }) {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: g.keeper.url.path)).resizable().interpolation(.high)
                     }
@@ -254,7 +219,7 @@ struct DuplicatesSectionView: View {
                         .padding(.leading, 34)
                         ForEach(g.files, id: \.url) { f in
                             ModuleFileRow(url: f.url, size: f.size, date: f.created, dateHelp: "clutter.date.created",
-                                          selected: model.isSelected(f.url.path), tint: Theme.clutterTint) {
+                                          selected: model.isSelected(f.url.path)) {
                                 model.toggle(f.url.path)
                             }
                             .padding(.leading, 34)
@@ -262,7 +227,6 @@ struct DuplicatesSectionView: View {
                     }
                 }
             }
-            .listStyle(.inset)
         }
     }
 
@@ -300,12 +264,11 @@ struct SimilarSectionView: View {
         if groups.isEmpty {
             ModuleEmptyView(symbol: "photo.on.rectangle", text: "clutter.empty")
         } else {
-            List {
+            AsciiList {
                 ForEach(groups) { g in
                     let ids = g.images.map(\.id)
                     ModuleGroupRow(title: title(g), size: g.totalSize, count: g.images.count,
                                    selectedCount: ids.filter(model.selection.contains).count, expanded: expanded.contains(g.id),
-                                   tint: Theme.clutterTint,
                                    onExpand: { toggle(g.id) }) {
                         ClutterThumbnail(image: g.images[0], side: 30)
                     }
@@ -317,7 +280,7 @@ struct SimilarSectionView: View {
                             Button("clutter.pick.best") {
                                 model.setGroup(ids, chosen: Set(g.autoselected.map(\.id)), group: g.id)
                             }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(AsciiButtonStyle())
                             Spacer()
                         }
                         .padding(.leading, 34)
@@ -333,7 +296,6 @@ struct SimilarSectionView: View {
                     }
                 }
             }
-            .listStyle(.inset)
         }
     }
 
@@ -356,28 +318,28 @@ struct SimilarTile: View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
                 ClutterThumbnail(image: image, side: 150)
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(selected ? Theme.clutterTint : .clear, lineWidth: 3))
-                TriStateCheckbox(state: selected ? .on : .off, tint: Theme.clutterTint, label: image.url?.lastPathComponent ?? image.id,
+                    .overlay(Rectangle().strokeBorder(selected ? Theme.accent(for: .clutter) : .clear, lineWidth: 3))
+                TriStateCheckbox(state: selected ? .on : .off, label: image.url?.lastPathComponent ?? image.id,
                                  action: onToggle)
                     .padding(6)
-                    .background(Circle().fill(.background.opacity(0.8)).padding(2))
+                    .background(Color.black.opacity(0.6))
             }
             .onTapGesture(perform: onToggle)
             HStack(spacing: 4) {
                 if image.isBest {
-                    Image(systemName: "star.fill").foregroundStyle(.yellow).help(Text("clutter.similar.best"))
+                    PixelIcon(symbol: "star.fill").foregroundStyle(Theme.warning).help(Text("clutter.similar.best"))
                 }
                 if image.flaws.contains(.blur) {
-                    Image(systemName: "drop.halffull").foregroundStyle(.orange).help(Text("clutter.similar.blur"))
+                    PixelIcon(symbol: "drop.halffull").foregroundStyle(Theme.warning).help(Text("clutter.similar.blur"))
                 }
                 Text(verbatim: image.url?.lastPathComponent ?? NSLocalizedString("clutter.similar.photo", comment: ""))
-                    .font(.caption).lineLimit(1).truncationMode(.middle)
+                    .font(Theme.mono(11)).lineLimit(1).truncationMode(.middle)
             }
             Text(verbatim: details)
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(Theme.mono(10.5)).foregroundStyle(Theme.secondaryText)
             if let url = image.url {
-                Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: { Image(systemName: "magnifyingglass") }
-                    .buttonStyle(.borderless)
+                Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: { PixelIcon(symbol: "magnifyingglass") }
+                    .buttonStyle(.plain)
                     .help(Text("apps.reveal"))
             }
         }
@@ -393,13 +355,13 @@ struct ClutterThumbnail: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: side > 40 ? 8 : 4).fill(Color.secondary.opacity(0.12))
+            Rectangle().fill(Theme.secondaryText.opacity(0.12))
             if let cg {
                 Image(decorative: cg, scale: 1).resizable().scaledToFill()
             }
         }
         .frame(width: side, height: side)
-        .clipShape(RoundedRectangle(cornerRadius: side > 40 ? 8 : 4))
+        .clipShape(Rectangle())
         .task(id: image.id) {
             let image = image, px = Int(side * 2)
             cg = await Task.detached(priority: .utility) { ClutterThumbnailCache.load(image, maxPixels: px) }.value
@@ -453,21 +415,20 @@ struct DownloadsSectionView: View {
         if groups.isEmpty {
             ModuleEmptyView(symbol: "arrow.down.circle", text: "clutter.empty.downloads")
         } else {
-            List {
+            AsciiList {
                 ForEach(groups) { g in
                     let files = sort.sorted(g.files.filter { ClutterSearch.matches($0.url.lastPathComponent, search) },
                                             name: { $0.url.lastPathComponent }, size: \.size, date: \.downloaded)
                     let ids = g.files.map(\.url.path)
                     ModuleGroupRow(title: g.app.title, size: g.totalSize, count: g.files.count,
                                    selectedCount: ids.filter(model.selection.contains).count, expanded: expanded.contains(g.id),
-                                   tint: Theme.clutterTint,
                                    onExpand: { toggle(g.id) }) {
                         AppIconView(app: g.app)
                     }
                     if expanded.contains(g.id) {
                         HStack {
                             Text(String(format: NSLocalizedString("clutter.downloads.groupHint", comment: ""), g.app.title))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(Theme.mono(11)).foregroundStyle(Theme.secondaryText)
                             Spacer()
                             Menu {
                                 Button("clutter.pick.none") { model.setAll(ids, selected: false) }
@@ -479,19 +440,17 @@ struct DownloadsSectionView: View {
                             } label: {
                                 Text("clutter.pick.label")
                             }
-                            .menuStyle(.borderlessButton)
-                            .fixedSize()
+                            .asciiMenu()
                         }
                         .padding(.leading, 34)
                         ForEach(files, id: \.url) { item in
                             ModuleFileRow(url: item.url, size: item.size, date: item.downloaded, dateHelp: "clutter.date.downloaded",
-                                          selected: model.isSelected(item.url.path), tint: Theme.clutterTint) { model.toggle(item.url.path) }
+                                          selected: model.isSelected(item.url.path)) { model.toggle(item.url.path) }
                                 .padding(.leading, 34)
                         }
                     }
                 }
             }
-            .listStyle(.inset)
         }
     }
 
@@ -516,7 +475,7 @@ struct AppIconView: View {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().interpolation(.high)
         } else {
-            Image(systemName: "arrow.down.circle.fill").resizable().scaledToFit().foregroundStyle(Theme.clutterTint)
+            PixelIcon(.download, size: 26).foregroundStyle(Theme.accent(for: .clutter))
         }
     }
 }
@@ -538,15 +497,15 @@ struct ClutterPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert("clutter.selectAll.title", isPresented: selectAll) {
-                Button("common.cancel", role: .cancel) { model.cancelSelectAll() }
-                Button("clutter.selectAll.confirm", role: .destructive) { model.confirmSelectAll() }
+            .asciiAlert("clutter.selectAll.title", isPresented: selectAll) {
+                DialogButton("common.cancel", role: .cancel) { model.cancelSelectAll() }
+                DialogButton("clutter.selectAll.confirm", role: .destructive) { model.confirmSelectAll() }
             } message: {
                 Text("clutter.selectAll.message")
             }
-            .alert(removalTitle, isPresented: removal) {
-                Button("common.cancel", role: .cancel) {}
-                Button("clutter.action.remove", role: .destructive) { model.confirmRemoval() }
+            .asciiAlert(Text(verbatim: removalTitle), isPresented: removal) {
+                DialogButton("common.cancel", role: .cancel) {}
+                DialogButton("clutter.action.remove", role: .destructive) { model.confirmRemoval() }
             } message: {
                 Text(removalMessage)
             }

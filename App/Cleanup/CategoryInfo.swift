@@ -43,34 +43,3 @@ extension GroupID {
         }
     }
 }
-
-/// Ícone circular de categoria, usado na Intro e nos cartões.
-struct CategoryBadge: View {
-    var symbol: String
-    var size: CGFloat = 34
-    var module: AppModule = .cleanup
-
-    private var colors: [Color] {
-        switch module {
-        case .applications: [Color(hex: 0x8DB6FF), Color(hex: 0x3D63D6)]
-        case .performance: [Color(hex: 0xFFB877), Color(hex: 0xC4521F)]
-        case .clutter: [Color(hex: 0x8FEDE4), Color(hex: 0x0E8A8F)]
-        case .agents: [Color(hex: 0xB9C6F4), Color(hex: 0x4A5C9E)]
-        case .spaceLens: [Color(hex: 0xC9B6FF), Color(hex: 0x6A44D8)]
-        default: [Color(hex: 0xA6D96A), Color(hex: 0x3E8E3A)]
-        }
-    }
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: size * 0.44, weight: .semibold))
-            .foregroundStyle(.white)
-            .shadow(color: .black.opacity(0.25), radius: size * 0.03, y: size * 0.02)
-            .frame(width: size, height: size)
-            .background(Circle().fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)))
-            .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.05)],
-                                                          startPoint: .top, endPoint: .bottom), lineWidth: max(1, size * 0.02)))
-            .shadow(color: .black.opacity(0.2), radius: size * 0.08, y: size * 0.05)
-            .accessibilityHidden(true)
-    }
-}

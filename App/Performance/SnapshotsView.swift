@@ -16,23 +16,22 @@ struct SnapshotsView: View {
     var body: some View {
         VStack(spacing: 0) {
             PerformanceSectionHeader(section: .snapshots)
-            List(model.report?.snapshots ?? []) { snap in
+            AsciiList(items: model.report?.snapshots ?? []) { snap in
                 let on = Binding(get: { model.selectedSnapshots.contains(snap.id) },
                                  set: { if $0 { model.selectedSnapshots.insert(snap.id) } else { model.selectedSnapshots.remove(snap.id) } })
                 let title = Self.parser.date(from: snap.id).map { $0.formatted(.dateTime.day().month().year().hour().minute().locale(locale)) } ?? snap.id
                 HStack(spacing: 12) {
                     Toggle(isOn: on) { EmptyView() }
-                        .toggleStyle(.checkbox)
+                        .toggleStyle(AsciiCheckboxStyle())
                         .accessibilityLabel(Text(title))
-                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(Theme.perfTint).frame(width: 24)
+                    PixelIcon(.clock, size: 26).foregroundStyle(Theme.accent(for: .performance)).frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title)
-                        Text(verbatim: snap.name).font(.caption).foregroundStyle(.secondary)
+                        Text(title).font(Theme.mono(12.5))
+                        Text(verbatim: snap.name).font(Theme.mono(11)).foregroundStyle(Theme.secondaryText)
                     }
                 }
                 .padding(.vertical, 3)
             }
-            .listStyle(.inset)
         }
     }
 }

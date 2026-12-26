@@ -19,19 +19,11 @@ struct LeftoversView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            List(selection: Binding(get: { group }, set: { if let g = $0 { group = g } })) {
-                Section {
-                    groupRow(.leftovers, "apps.leftovers.files", "puzzlepiece.extension")
-                    groupRow(.installers, "apps.leftovers.installers", "shippingbox")
-                } header: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("apps.section.leftovers").font(.headline)
-                        Text("apps.leftovers.description").font(.caption).foregroundStyle(.secondary)
-                    }
-                    .padding(.bottom, 6)
-                }
+            NavColumn {
+                NavHeader(title: "apps.section.leftovers", detail: "apps.leftovers.description")
+                groupRow(.leftovers, "apps.leftovers.files", "puzzlepiece.extension")
+                groupRow(.installers, "apps.leftovers.installers", "shippingbox")
             }
-            .listStyle(.sidebar)
             .frame(width: 260)
             .onAppear { if model.focus == .installers { group = .installers } }
             Divider()
@@ -39,18 +31,18 @@ struct LeftoversView: View {
             if list.isEmpty, group == .leftovers, !PermissionsService.hasFullDiskAccess() {
                 // Sem Acesso Total ao Disco o macOS esconde os metadados dos contêineres: as sobras não aparecem.
                 VStack(spacing: 12) {
-                    Image(systemName: "lock.shield").font(.system(size: 34)).foregroundStyle(.secondary)
-                    Text("apps.leftovers.needsFDA").multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 360)
+                    PixelIcon(.lock, size: 39).foregroundStyle(Theme.secondaryText)
+                    Text("apps.leftovers.needsFDA").multilineTextAlignment(.center).foregroundStyle(Theme.secondaryText).frame(maxWidth: 360)
                     Button("permissions.openSettings") { PermissionsService.openSettings(.fullDiskAccess) }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(AsciiButtonStyle(prominent: true, size: .large))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if list.isEmpty {
                 Text(group == .leftovers ? "apps.leftovers.empty" : "apps.installers.empty")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List {
+                AsciiList {
                     ForEach(list) { item in
                         AppsItemRow(item: item, selection: model.selection, depth: 0, title: item.name,
                                     subtitle: group == .installers ? item.url.map { ($0.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath }
@@ -72,21 +64,20 @@ struct LeftoversView: View {
                         }
                     }
                 }
-                .listStyle(.inset)
                 .frame(maxWidth: .infinity)
             }
         }
     }
 
     private func groupRow(_ g: Group, _ title: LocalizedStringKey, _ symbol: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(Theme.appsTint).frame(width: 28)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(SizeFormatter.string(items(g).reduce(0) { $0 + $1.totalSize }, locale: locale)).font(.caption).foregroundStyle(.secondary)
+        NavRow(selected: group == g) { group = g } label: {
+            HStack(spacing: 12) {
+                PixelIcon(symbol: symbol, size: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                    Text(SizeFormatter.string(items(g).reduce(0) { $0 + $1.totalSize }, locale: locale)).font(Theme.mono(11)).opacity(0.75)
+                }
             }
         }
-        .tag(g)
-        .padding(.vertical, 4)
     }
 }

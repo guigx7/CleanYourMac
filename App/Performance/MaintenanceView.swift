@@ -16,8 +16,7 @@ struct MaintenanceView: View {
     var body: some View {
         VStack(spacing: 0) {
             PerformanceSectionHeader(section: .maintenance)
-            List(tasks) { task in row(task) }
-                .listStyle(.inset)
+            AsciiList(items: tasks) { task in row(task) }
         }
     }
 
@@ -27,38 +26,38 @@ struct MaintenanceView: View {
                          set: { if $0 { model.selectedTasks.insert(task.id) } else { model.selectedTasks.remove(task.id) } })
         return HStack(alignment: .top, spacing: 12) {
             Toggle(isOn: on) { EmptyView() }
-                .toggleStyle(.checkbox)
+                .toggleStyle(AsciiCheckboxStyle())
                 .accessibilityLabel(Text(title))
-            Image(systemName: task.id.symbol)
-                .font(.system(size: 18))
-                .foregroundStyle(Theme.perfTint)
+            PixelIcon(symbol: task.id.symbol, size: 26)
+                .foregroundStyle(Theme.accent(for: .performance))
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
-                    Text(title).font(.body.weight(.semibold))
+                    Text(title).font(Theme.mono(13, weight: .semibold))
                     if let detail = task.detail {
                         Text(String(format: NSLocalizedString("perf.task.upTo", comment: ""), SizeFormatter.string(detail, locale: locale)))
-                            .foregroundStyle(.secondary)
+                            .font(Theme.mono(12.5))
+                            .foregroundStyle(Theme.secondaryText)
                     }
                     if task.requiresAdmin {
-                        Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary).help(Text("perf.task.admin"))
+                        PixelIcon(symbol: "lock.fill").font(Theme.mono(11)).foregroundStyle(Theme.secondaryText).help(Text("perf.task.admin"))
                     }
                 }
                 Text(LocalizedStringKey.dynamic("perf.task.\(task.id.rawValue).description"))
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(Theme.mono(12))
+                    .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 if let date = model.lastRun(task.id) {
                     Text(String(format: NSLocalizedString("perf.task.lastRun", comment: ""),
                                 date.formatted(.dateTime.day().month().year().locale(locale))))
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .font(Theme.mono(11))
+                        .foregroundStyle(Theme.secondaryText)
                 }
                 if task.id == .speedUpMail, !PermissionsService.hasFullDiskAccess() {
                     HStack(spacing: 8) {
-                        Label("perf.task.speedUpMail.fda", systemImage: "lock.shield").font(.caption)
+                        IconLabel("perf.task.speedUpMail.fda", symbol: "lock.shield").font(Theme.mono(11))
                         Button("perf.task.speedUpMail.grant") { PermissionsService.openSettings(.fullDiskAccess) }
-                            .controlSize(.small)
+                            .buttonStyle(AsciiButtonStyle())
                     }
                     .padding(.top, 2)
                 }

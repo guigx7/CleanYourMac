@@ -6,21 +6,22 @@ import CleanYourMacCore
 struct SettingsView: View {
     @State private var fullDiskAccess = PermissionsService.hasFullDiskAccess()
     @State private var confirmRemoveHelper = false
+    @Environment(\.palette) private var palette
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Text("sidebar.settings").font(Theme.display(38))
+            VStack(alignment: .leading, spacing: 30) {
+                PixelTitle("sidebar.settings", size: 38)
                 section("settings.section.permissions") {
                     row(icon: "lock.shield", title: "settings.fda.title", detail: "settings.fda.detail",
                         status: fullDiskAccess ? "settings.status.granted" : "settings.status.missing", ok: fullDiskAccess) {
                         Button("permissions.openSettings") { PermissionsService.openSettings(.fullDiskAccess) }
-                            .buttonStyle(GlassButtonStyle())
+                            .buttonStyle(AsciiButtonStyle())
                     }
                     Divider().opacity(0.25)
                     row(icon: "app.badge.checkmark", title: "settings.apps.title", detail: "settings.apps.detail", status: nil, ok: true) {
                         Button("permissions.openSettings") { PermissionsService.openSettings(.appManagement) }
-                            .buttonStyle(GlassButtonStyle())
+                            .buttonStyle(AsciiButtonStyle())
                     }
                     Divider().opacity(0.25)
                     helperRow
@@ -31,7 +32,7 @@ struct SettingsView: View {
                             try? FileManager.default.createDirectory(at: CleanupLog.standard.directory, withIntermediateDirectories: true)
                             NSWorkspace.shared.open(CleanupLog.standard.directory)
                         }
-                        .buttonStyle(GlassButtonStyle())
+                        .buttonStyle(AsciiButtonStyle())
                     }
                 }
                 section("settings.section.language") {
@@ -39,7 +40,7 @@ struct SettingsView: View {
                         Button("permissions.openSettings") {
                             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Localization-Settings.extension")!)
                         }
-                        .buttonStyle(GlassButtonStyle())
+                        .buttonStyle(AsciiButtonStyle())
                     }
                 }
             }
@@ -53,9 +54,9 @@ struct SettingsView: View {
             fullDiskAccess = PermissionsService.hasFullDiskAccess()
             HelperManager.shared.refresh()
         }
-        .alert("settings.helper.remove.confirm", isPresented: $confirmRemoveHelper) {
-            Button("common.cancel", role: .cancel) {}
-            Button("settings.helper.remove", role: .destructive) { HelperManager.shared.uninstall() }
+        .asciiAlert("settings.helper.remove.confirm", isPresented: $confirmRemoveHelper) {
+            DialogButton("common.cancel", role: .cancel) {}
+            DialogButton("settings.helper.remove", role: .destructive) { HelperManager.shared.uninstall() }
         } message: {
             Text("settings.helper.remove.message")
         }
@@ -73,7 +74,7 @@ struct SettingsView: View {
                     default: HelperManager.shared.install()
                     }
                 }
-                .buttonStyle(GlassButtonStyle(prominent: state != .active))
+                .buttonStyle(AsciiButtonStyle(prominent: state != .active))
             }
         }
     }
@@ -100,26 +101,21 @@ struct SettingsView: View {
     }
 
     private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.secondaryText)
-            GlassCard { VStack(alignment: .leading, spacing: 14) { content() } }
-        }
+        AsciiBox(title: Text(title)) { VStack(alignment: .leading, spacing: 16) { content() } }
     }
 
     private func row(icon: String, title: LocalizedStringKey, detail: LocalizedStringKey, status: String?, ok: Bool,
                      @ViewBuilder action: () -> some View) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: icon).font(.system(size: 20)).frame(width: 28)
+            PixelIcon(symbol: icon, size: 26)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
-                    Text(title).font(.system(size: 15, weight: .semibold))
+                    Text(title).font(Theme.mono(13, weight: .semibold))
                     if let status {
-                        Label(LocalizedStringKey(status), systemImage: ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(ok ? Color(hex: 0xA6F0B8) : Color(hex: 0xFFD2A0))
+                        AsciiTag(text: Text(LocalizedStringKey(status)), color: ok ? palette.accent : Theme.warning, filled: ok)
                     }
                 }
-                Text(detail).font(.system(size: 13)).foregroundStyle(Theme.secondaryText).fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(Theme.mono(12)).foregroundStyle(Theme.secondaryText).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 12)
             action()

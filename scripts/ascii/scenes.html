@@ -144,13 +144,13 @@ class Performance extends Base{
     this.names=['MAIL','DNS','RAM','SPOTLIGHT'];this.lp=[-1.3,-.52,.2,1.12].map((x,i)=>{const m=mat(c.h),o=mesh(rbox(.56,.32,.14,.1,.02),m,G,[x,-1.5,.12]);return{o,m,v:0,x}});
     this.off=new T.Color(c.x).multiplyScalar(.34);this.hc=new T.Color(c.h);this.val=.1;this.vel=0;this.p=.2;this.labels=this.names.map(n=>({t:n,v:new T.Vector3(),a:1,c:0xffffff}));
     this.stars=new Stars(this.w,this.hot,[[-3.5,2.8,0],[3.5,2.6,0],[3.55,-2.6,0],[-3.5,-2.7,0]])}
-  run(dt,m,t){this.p=(this.p+dt/9)%1;const p=this.p,sc=t*1.35%4;let n=0;
+  run(dt,m,t){this.p=(this.p+dt*rate(1/9))%1;const p=this.p,sc=t*rate(1.35/4)*4%4;let n=0;
     this.lp.forEach((l,i)=>{const on=m==='done'?1:m==='scan'?(floor(sc)===i?1:.12):p>.1+i*.15&&p<.9?1:0;n+=m==='idle'?on:0;l.v=damp(l.v,on,10,dt);l.m.color.lerpColors(this.off,this.hc,l.v);l.m.emissive.copy(l.m.color);l.m.emissiveIntensity=.05+.8*l.v;
       this.labels[i].v.set(l.x,-1.98,.1);this.labels[i].c=l.v>.5?0x8ff3ff:0xffd9b8;this.G.localToWorld(this.labels[i].v)});
-    const goal=m==='scan'?.5+.44*sin(t*2.5):m==='done'?.95+.008*sin(t*31):.08+n*.205+.008*sin(t*23);
+    const goal=m==='scan'?.5+.44*sin(t*fq(2.5)):m==='done'?.95+.008*sin(t*fq(31)):.08+n*.205+.008*sin(t*fq(23));
     this.vel+=((goal-this.val)*70-this.vel*9)*dt;this.val=cl(this.val+this.vel*dt,-.01,1.02);this.nd.rotation.z=this.AT(this.val);
     this.sg.forEach(k=>{k.v=damp(k.v,k.f<=this.val?1:0,k.f<=this.val?30:7,dt);k.m.color.lerpColors(this.off,k.on,k.v);k.m.emissive.copy(k.m.color);k.m.emissiveIntensity=.04+.5*k.v;k.o.position.z=.08+.12*k.v});
-    this.w.rotation.set(-.16+sin(t*.6)*.05,sin(t*.45)*.3,0);this.stars.step(t,dt,m==='done')}
+    this.w.rotation.set(-.16+sin(t*fq(.6))*.05,sin(t*fq(.45))*.3,0);this.stars.step(t,dt,m==='done')}
 }
 
 /* Aplicativos: o app aparece ligado a tudo o que espalhou pelo sistema; ao sair, puxa tudo de volta e some. */
@@ -167,18 +167,18 @@ class Applications extends Base{
       dir:g=>{mesh(rbox(1.12,.78,.2,.09,.02),fo,g);mesh(rbox(.48,.22,.18,.06,.02),fo,g,[-.29,.43,0]);mesh(box(1,.05,.22),this.dark,g,[0,.2,.01])},
       gear:g=>{mesh(new T.TorusGeometry(.3,.13,10,28),sh,g);for(let q=0;q<8;q++){const a=q/8*TAU,o=mesh(box(.2,.17,.2),sh,g,[cos(a)*.47,sin(a)*.47,0]);o.rotation.z=a}},
       db:g=>{for(let q=0;q<3;q++)mesh(cyl(.43,.43,.22,24),fo,g,[0,-.3+q*.3,0])}};
-    this.n=[['CACHES','db'],['AJUSTES','gear'],['SUPORTE','dir'],['REGISTROS','doc'],['COOKIES','db'],['ESTADO','doc'],['SCRIPTS','dir']].map(([t,k])=>{const g=group(this.w);K[k](g);const wm=mat(c.x,.7);
+    this.n=[['CACHES','db'],['PREFS','gear'],['SUPPORT','dir'],['LOGS','doc'],['COOKIES','db'],['STATE','doc'],['SCRIPTS','dir']].map(([t,k])=>{const g=group(this.w);K[k](g);const wm=mat(c.x,.7);
       return{g,k,l:mesh(cyl(.045,.045,1,6),wm,this.w),b:[0,.5].map(o=>({o,m:mesh(ball(.11,10),this.hot,this.w)})),h:0,lb:{t,v:new T.Vector3(),a:0,c:0xffffff}}});
     this.labels=this.n.map(o=>o.lb);this.b=new Burst(this.w,this.hot,260);this.p=.3;this.k=0;this.ck=check(this.w,this.hot,1);this.ck.position.set(1.35,-1.1,.95);this.d=0;this.stars=new Stars(this.w,this.hot,[[-2.6,2,0],[2.7,1.9,0],[-2.5,-1.7,.4],[3.1,-.2,0]])}
-  run(dt,m,t){const old=this.p;this.d=damp(this.d,m==='done'?1:0,4,dt);if(m==='idle')this.p+=dt/9;else this.p=damp(this.p,.45,3,dt);
-    if(old<.86&&this.p>=.86)this.b.at(V(0,.1,.5),110,3);if(this.p>=1){this.p=0;this.k=(this.k+1)%this.e.length}
-    const p=this.p,sw=cl((p-.62)/.24),app=pop(p/.08)*(1-span(p,.83,.87))*(1+.16*sw+.03*sw*sin(t*40));
-    this.e.forEach((e,i)=>e.visible=i===this.k);this.A.scale.setScalar(max(.001,app));this.A.rotation.set(sin(t*.7)*.1,sin(t*.55)*.4,sw*.05*sin(t*34));const spin=sin(t*.22)*.16,cur=t*1.7%8;
+  run(dt,m,t){const old=this.p;this.d=damp(this.d,m==='done'?1:0,4,dt);if(m==='idle')this.p+=dt*rate(1/9);else this.p=damp(this.p,.45,3,dt);
+    if(old<.86&&this.p>=.86)this.b.at(V(0,.1,.5),110,3);if(this.p>=1){this.p-=1;this.k=(this.k+1)%(LOOP?2:this.e.length)}
+    const p=this.p,sw=cl((p-.62)/.24),app=pop(p/.08)*(1-span(p,.83,.87))*(1+.16*sw+.03*sw*sin(t*fq(40)));
+    this.e.forEach((e,i)=>e.visible=i===this.k);this.A.scale.setScalar(max(.001,app));this.A.rotation.set(sin(t*fq(.7))*.1,sin(t*fq(.55))*.4,sw*.05*sin(t*fq(34)));const spin=sin(t*fq(.22))*.16,cur=t*rate(1.7/8)*8%8;
     this.n.forEach((o,i)=>{const a=PI/2+i/7*TAU+spin,pull=cl((p-.62-i*.018)/.1),out=m==='idle'||this.p<.4?pop((p-.08-i*.03)/.12)*(1-pull*pull):1,r=max(0,out*(1-this.d));
-      const P=V(cos(a)*3.12*r,sin(a)*2.5*r+.22+.06*sin(t*1.4+i*2),(.35*sin(a*2+1)-.1)*r-.2);o.g.position.copy(P);o.g.rotation.set(sin(t+i)*.12,sin(t*.8+i)*.4,o.k==='gear'?t*.7:sin(t*.6+i)*.08);if(o.k==='db')o.g.rotation.x+=.3;
+      const P=V(cos(a)*3.12*r,sin(a)*2.5*r+.22+.06*sin(t*fq(1.4)+i*2),(.35*sin(a*2+1)-.1)*r-.2);o.g.position.copy(P);o.g.rotation.set(sin(t*fq(1)+i)*.12,sin(t*fq(.8)+i)*.4,o.k==='gear'?t*fq(.7):sin(t*fq(.6)+i)*.08);if(o.k==='db')o.g.rotation.x+=.3;
       const hot=m==='scan'?(floor(cur)===i?1:0):pull>0&&pull<1?.8:0;o.h=damp(o.h,hot,hot?25:3,dt);const z=max(.001,cl(r*1.3)*(1+.28*o.h));o.g.scale.setScalar(z);
       const A=V(0,.1,-.1);link(o.l,A,P);o.l.visible=r>.12;o.l.scale.x=o.l.scale.z=1+1.8*o.h;
-      o.b.forEach(q=>{const f=(t*(m==='scan'?1:.38)+q.o+i*.29)%1;q.m.visible=r>.4;q.m.position.lerpVectors(A,P,m==='idle'&&p<.6?f:1-f)});
+      o.b.forEach(q=>{const f=(t*rate(m==='scan'?1:.38)+q.o+i*.29)%1;q.m.visible=r>.4;q.m.position.lerpVectors(A,P,m==='idle'&&p<.6?f:1-f)});
       o.lb.a=cl((r-.8)*8);o.lb.c=o.h>.4?0xffd45e:0xffffff;o.lb.v.copy(P);o.lb.v.y-=.78*z;this.w.localToWorld(o.lb.v)});
     this.ck.scale.setScalar(max(.001,this.d*1.2));this.stars.step(t,dt,m==='done');this.b.step(dt)}
 }
@@ -194,12 +194,12 @@ class Clutter extends Base{
       mesh(box(1.5,.12,.04),this.dim,k,[-.35,-1.2,.06]);this.q.push({g,k,fr,x:0,gone:0,hot:0})}
     this.w.position.y=-2.25;this.bar=mesh(box(.09,4.4,.09),this.hot,this.w,[0,2.3,1.3]);this.b=new Burst(this.w,this.hot,200);this.p=.1;
     this.ck=check(this.w,this.hot,1);this.ck.position.set(1.35,.8,.9);this.d=0;this.stars=new Stars(this.w,this.hot,[[-2.6,4,0],[2.5,3.9,0],[-2.4,.9,.4],[3,2.3,0]]);this.o=0;this.white5=new T.Color(0xffffff);this.hc=new T.Color(c.h)}
-  run(dt,m,t){const old=this.p;this.d=damp(this.d,m==='done'?1:0,4,dt);if(m==='idle')this.p=(this.p+dt/8)%1;else this.p=damp(this.p,m==='scan'?.4:.8,3,dt);
+  run(dt,m,t){const old=this.p;this.d=damp(this.d,m==='done'?1:0,4,dt);if(m==='idle')this.p=(this.p+dt*rate(1/8))%1;else this.p=damp(this.p,m==='scan'?.4:.8,3,dt);
     const p=this.p,open=span(p,.02,.22)*(1-span(p,.54,.68)),flash=p>.42&&p<.7&&m==='idle';if(m==='idle'&&old<.68&&p>=.68)this.b.at(V(0,2.3,.5),80,2.7);
-    this.o=damp(this.o,m==='done'?0:open,9,dt);const X=sin(t*1.7)*3.2;this.bar.visible=m==='scan';this.bar.position.x=X;
-    this.w.rotation.y=sin(t*.5)*.16;
+    this.o=damp(this.o,m==='done'?0:open,9,dt);const X=sin(t*fq(1.7))*3.2;this.bar.visible=m==='scan';this.bar.position.x=X;
+    this.w.rotation.y=sin(t*fq(.5))*.16;
     this.q.forEach((o,i)=>{const s=[0,-1,1,-2,2][i],a=-s*.33*this.o;o.g.rotation.z=a;o.g.position.set(s*.42*this.o,-abs(s)*.1*this.o,-i*.13);
-      const near=m==='scan'?cl(1-abs(o.g.position.x*1.0+sin(-a)*2.1-X)/.7):0;o.hot=damp(o.hot,max(near,flash&&i>0?.5+.5*sin(t*14):0),12,dt);
+      const near=m==='scan'?cl(1-abs(o.g.position.x*1.0+sin(-a)*2.1-X)/.7):0;o.hot=damp(o.hot,max(near,flash&&i>0?.5+.5*sin(t*fq(14)):0),12,dt);
       o.k.position.z=near*.35;o.k.position.y=2.1+near*.22;o.fr.color.lerpColors(this.white5,this.hc,o.hot);o.fr.emissive.copy(o.fr.color);o.fr.emissiveIntensity=.1+.6*o.hot;
       o.g.visible=i===0||this.o>.03||m==='idle'&&p<.68&&p>.02});
     this.ck.scale.setScalar(max(.001,this.d*1.3));this.stars.step(t,dt,m==='done');this.b.step(dt)}
@@ -218,20 +218,20 @@ class Agents extends Base{
       const bx=[[.52,.3,.1],[.96,.3,-.1],[.72,.74,0],[.78,1.17,.04]].map(q=>{const o=group(g,q);mesh(rbox(.42,.42,.42,.03,.02),this.soft,o);mesh(box(.44,.08,.44),this.dark,o);return o});
       this.r.push({tb,n,g,R,H,eyes,an,arms,bx,p:[.52,.28,.02][i],x,h,z:0})});
     this.b=new Burst(this.w,this.hot,260);this.halo=mesh(new T.TorusGeometry(1.15,.045,8,40),this.hot,this.w);this.halo.rotation.x=PI/2;this.d=0;this.stars=new Stars(this.w,this.hot,[[-2.8,1.9,0],[2.6,2.1,0],[-1.6,-.6,.5],[3.2,-.6,0]])}
-  run(dt,m,t){this.d=damp(this.d,m==='done'?1:0,3,dt);this.w.rotation.y=sin(t*.35)*.12;
+  run(dt,m,t){this.d=damp(this.d,m==='done'?1:0,3,dt);this.w.rotation.y=sin(t*fq(.35))*.12;
     this.r.forEach((o,i)=>{const old=o.p,mid=i===1;
-      if(m==='idle')o.p=(o.p+dt/11)%1;else if(m==='scan')o.p=damp(o.p,.6,2,dt);else o.p=mid?damp(o.p,.6,3,dt):o.p<.74?min(.99,o.p+dt*.35):min(.985,o.p+dt*.25);
+      if(m==='idle')o.p=(o.p+dt*rate(1/11))%1;else if(m==='scan')o.p=damp(o.p,.6,2,dt);else o.p=mid?damp(o.p,.6,3,dt):o.p<.74?min(.99,o.p+dt*.35):min(.985,o.p+dt*.25);
       const p=o.p,gone=[.76,.79,.82,.85];gone.forEach((q,k)=>{if(m!=='scan'&&old<q&&p>=q)this.b.at(V(o.x+.6,o.h+.3+.25*k,.2),16,1.5)});
       if(old<.9&&p>=.9)this.b.at(V(o.x-.4,o.h+.8,.2),34,1.9);
       const grow=span(p,0,.13)*(1-span(p,.91,.985));o.tb.geometry.setDrawRange(0,floor(o.n*grow/60)*60);
       o.g.scale.setScalar(max(.001,pop((p-.11)/.07)*(1-span(p,.88,.92))));
       const work=p>.18&&p<.68&&!(m==='done'),z=m==='done'||p>=.7?1:0;o.z=damp(o.z,z,6,dt);
       o.bx.forEach((b,k)=>{const clear=mid&&m==='done';b.scale.setScalar(max(.001,pop((p-.24-k*.1)/.05)*(p<gone[k]&&!(clear&&this.d>.25+k*.15)?1:0)))});
-      o.H.rotation.set(.25*o.z+(work?.08*sin(t*7+i):0),work?.35*sin(t*1.1+i*2):0,.16*o.z);o.H.position.y=.98+(work?.03*sin(t*9+i):-.05*o.z);
-      const bl=(t*.7+i*.31)%1<.05;o.eyes.forEach(e=>e.scale.set(1,max(.16,(bl?.16:1)*(1-.86*o.z)),1));
-      o.arms.forEach((a,k)=>{a.rotation.x=work?-.9+.45*sin(t*13+k*PI+i):0});o.an.scale.setScalar(work?1+.4*sin(t*8+i):.8)});
-    const q=(t*.6)%3,j=floor(q),o=this.r[j];this.halo.visible=m==='scan';this.halo.position.set(o.x,o.h+(q-j)*2.1,0);
-    this.nodes.forEach((n,i)=>n.scale.setScalar(1+.35*max(0,sin(t*2.2-i*.8))));this.stars.step(t,dt,m==='done');this.b.step(dt)}
+      o.H.rotation.set(.25*o.z+(work?.08*sin(t*fq(7)+i):0),work?.35*sin(t*fq(1.1)+i*2):0,.16*o.z);o.H.position.y=.98+(work?.03*sin(t*fq(9)+i):-.05*o.z);
+      const bl=(t*rate(.7)+i*.31)%1<.05;o.eyes.forEach(e=>e.scale.set(1,max(.16,(bl?.16:1)*(1-.86*o.z)),1));
+      o.arms.forEach((a,k)=>{a.rotation.x=work?-.9+.45*sin(t*fq(13)+k*PI+i):0});o.an.scale.setScalar(work?1+.4*sin(t*fq(8)+i):.8)});
+    const q=t*rate(.2)*3%3,j=floor(q),o=this.r[j];this.halo.visible=m==='scan';this.halo.position.set(o.x,o.h+(q-j)*2.1,0);
+    this.nodes.forEach((n,i)=>n.scale.setScalar(1+.35*max(0,sin(t*fq(2.2)-i*.8))));this.stars.step(t,dt,m==='done');this.b.step(dt)}
 }
 
 /* Lupa de Espaço: o disco vira um mapa de blocos (maior = ocupa mais); a lupa passa e revela cada pasta. */
@@ -245,8 +245,8 @@ class SpaceLens extends Base{
     const H=mesh(cyl(.17,.24,1.9,16),this.white,L);link(H,V(1.02,-1.02,0),V(2.35,-2.35,.1));H.scale.y=1;const N=mesh(cyl(.25,.25,.3,16),this.hot,L);link(N,V(1.02,-1.02,0),V(1.2,-1.2,0));N.scale.y=1;
     const shine=mesh(new T.TorusGeometry(.85,.045,8,20,.9),this.white,L);shine.rotation.z=1.9;
     this.hc=new T.Color(c.h);this.q=V(0,0,1.7);this.u=0;this.w.scale.setScalar(.95)}
-  run(dt,m,t){this.u+=dt*(m==='scan'?1.9:.6);this.w.rotation.set(-.1+sin(t*.5)*.05,-.2+sin(t*.37)*.14,0);
-    const to=m==='done'?V(-1.75,.95,1.6):V(cos(this.u)*2,sin(this.u*1.63)*1.35+.25,1.7);this.q.lerp(to,1-Math.exp(-dt*5));this.L.position.copy(this.q);this.L.rotation.z=sin(t*.8)*.08;
+  run(dt,m,t){this.u+=dt*fq(m==='scan'?1.9:.6);this.w.rotation.set(-.1+sin(t*fq(.5))*.05,-.2+sin(t*fq(.37))*.14,0);
+    const to=m==='done'?V(-1.75,.95,1.6):V(cos(this.u)*2,sin(this.u*(LOOP?2:1.63))*1.35+.25,1.7);this.q.lerp(to,1-Math.exp(-dt*5));this.L.position.copy(this.q);this.L.rotation.z=sin(t*fq(.8))*.08;
     this.k.forEach((k,i)=>{const dx=max(0,abs(k.X-this.q.x)-k.w/2),dy=max(0,abs(k.Y-this.q.y)-k.h/2),near=m==='done'?(i?0:1):cl(1.15-hypot(dx,dy)/.75);
       k.v=damp(k.v,near,8,dt);k.g.position.z=k.v*.65;k.g.scale.setScalar(1+.05*k.v);k.m.color.lerpColors(k.c,this.hc,k.v);k.m.emissive.copy(k.m.color);k.m.emissiveIntensity=.03+.4*k.v})}
 }
@@ -316,7 +316,7 @@ function loop(now){requestAnimationFrame(loop);if(still.matches||now-last<30)ret
 pick(location.hash.slice(1));
 /* ?bake=<módulo>&cols=100: grava os ciclos parado/analisando/pronto e deixa o resultado em <pre id="baked">. Ver scripts/ascii/bake.py. */
 function bake(id,cols,fps=24){const mod=MODS.find(m=>m.id===id),out={cols,rows:0,fps,clips:[]},all=[],K=8;
-  for(const [name,sec] of [['idle',10.5],['scan',4.75],['done',6]]){const N=Math.round(sec*fps);LOOP=N/fps;const sc=new mod.k(mod),sf=new Surface($('hero'),cols);out.rows=sf.H;
+  for(const [name,sec] of [['idle',id==='aplicativos'?14:10.5],['scan',4.75],['done',6]]){const N=Math.round(sec*fps);LOOP=N/fps;const sc=new mod.k(mod),sf=new Surface($('hero'),cols);out.rows=sf.H;
     for(let i=0;i<N*2;i++)sc.step(1/fps,name);const rec=[];for(let i=0;i<N+K;i++){sf.paint(sc);rec.push(sf.dat.slice());sc.step(1/fps,name)}
     for(let j=0;j<K;j++)for(let c=0;c<cols*sf.H;c++)if(hash(c)>=(j+1)/(K+1))for(let k=0;k<4;k++)rec[j][c*4+k]=rec[N+j][c*4+k];
     out.clips.push({name,frames:N});for(let i=0;i<N;i++)all.push(rec[i])}

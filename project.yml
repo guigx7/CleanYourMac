@@ -45,6 +45,8 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: "MIT License"
+        # Jersey 15 (títulos) e Geist Mono (todo o resto), em App/Resources/Fonts.
+        ATSApplicationFontsPath: "."
         NSPhotoLibraryUsageDescription: "CleanYourMac looks for similar photos in your Photos library. Photos you choose to remove go to Recently Deleted."
     entitlements:
       path: App/CleanYourMac.entitlements

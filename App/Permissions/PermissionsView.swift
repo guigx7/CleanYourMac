@@ -10,14 +10,9 @@ struct FullDiskAccessBanner: View {
         Group {
             if !granted {
                 Button { PermissionsService.openSettings(.fullDiskAccess) } label: {
-                    Label("permissions.fda.short", systemImage: "lock.shield")
-                        .font(.system(size: 12, weight: .semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(Color.black.opacity(0.25)))
-                        .overlay(Capsule().strokeBorder(Theme.glassStroke))
+                    IconLabel("permissions.fda.short", symbol: "lock.shield")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(AsciiButtonStyle())
                 .help(Text("permissions.fda.message"))
                 .transition(.opacity)
             }
@@ -35,13 +30,13 @@ struct CleanConfirmation: ViewModifier {
 
     func body(content: Content) -> some View {
         let req = pending.map(model.cleanRequirements) ?? []
-        content.alert(req.contains(.appManagement) ? "permissions.apps.title" : "permissions.admin.title",
+        content.asciiAlert(req.contains(.appManagement) ? "permissions.apps.title" : "permissions.admin.title",
                       isPresented: Binding(get: { pending != nil && !req.isEmpty }, set: { if !$0 { pending = nil } })) {
-            Button("common.cancel", role: .cancel) { pending = nil }
+            DialogButton("common.cancel", role: .cancel) { pending = nil }
             if req.contains(.appManagement) {
-                Button("permissions.openSettings") { PermissionsService.openSettings(.appManagement); pending = nil }
+                DialogButton("permissions.openSettings", secondary: true) { PermissionsService.openSettings(.appManagement); pending = nil }
             }
-            Button("permissions.continue") {
+            DialogButton("permissions.continue") {
                 if let items = pending { model.clean(items: items) }
                 pending = nil
             }

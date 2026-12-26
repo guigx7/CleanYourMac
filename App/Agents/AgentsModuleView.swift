@@ -44,31 +44,23 @@ struct AgentsIntroView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .agents, isAnimating: false)
+            ModuleScene(module: .agents, stage: .idle)
         } side: {
             VStack(alignment: .leading, spacing: 18) {
-                Text("agents.intro.title").font(Theme.display(46))
+                PixelTitle("agents.intro.title", size: 46)
                 Text("agents.intro.subtitle")
-                    .font(.system(size: 17))
+                    .font(Theme.mono(14))
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(AgentsFlowModel.Section.allCases, id: \.self) { s in
-                        HStack(spacing: 14) {
-                            CategoryBadge(symbol: s.symbol, module: .agents)
-                            Text(LocalizedStringKey.dynamic("agents.category.\(s.rawValue)")).font(.system(size: 15, weight: .semibold))
-                        }
-                    }
-                }
-                .padding(.top, 10)
-                Label("agents.intro.safety", systemImage: "lock.shield.fill")
-                    .font(.system(size: 14, weight: .medium))
+                AsciiTree(items: AgentsFlowModel.Section.allCases.map { NSLocalizedString("agents.category.\($0.rawValue)", comment: "") }).padding(.top, 10)
+                IconLabel("agents.intro.safety", symbol: "lock.shield.fill")
+                    .font(Theme.mono(12.5, weight: .medium))
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
             }
         } action: {
-            PrimaryRoundButton(title: "cleanup.action.scan", module: .agents, action: model.start)
+            PrimaryButton(title: "cleanup.action.scan", action: model.start)
         }
     }
 }
@@ -78,17 +70,17 @@ struct AgentsScanningView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .agents, isAnimating: true)
+            ModuleScene(module: .agents, stage: .scan)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
-                Text("agents.scan.title").font(Theme.display(34))
+                PixelTitle("agents.scan.title", size: 34)
                 Text(LocalizedStringKey.dynamic("agents.scan.step.\(model.scanStep ?? "worktrees")"))
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(Theme.mono(13, weight: .semibold))
                     .contentTransition(.opacity)
                     .animation(.easeInOut(duration: 0.25), value: model.scanStep)
             }
         } action: {
-            PrimaryRoundButton(title: "cleanup.action.stop", module: .agents, action: model.stop)
+            PrimaryButton(title: "cleanup.action.stop", secondary: true, action: model.stop)
         }
     }
 }
@@ -98,15 +90,15 @@ struct AgentsNothingFoundView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .agents, isAnimating: false)
+            ModuleScene(module: .agents, stage: .done)
         } side: {
             VStack(alignment: .leading, spacing: 14) {
-                Text("agents.nothing.title").font(Theme.display(40))
-                Text("agents.nothing.message").font(.system(size: 17)).foregroundStyle(Theme.secondaryText)
+                PixelTitle("agents.nothing.title", size: 40)
+                Text("agents.nothing.message").font(Theme.mono(14)).foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         } action: {
-            PrimaryRoundButton(title: "results.restart", module: .agents, action: model.restart)
+            PrimaryButton(title: "results.restart", action: model.restart)
         }
     }
 }
@@ -116,11 +108,11 @@ struct AgentsRemovingView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .agents, isAnimating: true)
+            ModuleScene(module: .agents, stage: .scan)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
-                Text(mode == .trash ? "agents.removing.title" : "agents.removing.permanent.title").font(Theme.display(34))
-                ProgressView().controlSize(.small).tint(.white)
+                PixelTitle(mode == .trash ? "agents.removing.title" : "agents.removing.permanent.title", size: 34)
+                AsciiSpinner()
             }
         } action: {
             EmptyView()
@@ -138,16 +130,16 @@ struct AgentsDoneView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .agents, isAnimating: false)
+            ModuleScene(module: .agents, stage: failed ? .idle : .done)
         } side: {
             VStack(alignment: .leading, spacing: 14) {
-                Text(LocalizedStringKey(failed ? "agents.done.partial.title" : "agents.done.title")).font(Theme.display(38))
+                PixelTitle(failed ? "agents.done.partial.title" : "agents.done.title", size: 38)
                 Text(summary)
-                    .font(.system(size: 16))
+                    .font(Theme.mono(13))
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                 if outcome.removed > 0 && !model.dryRun && outcome.mode == .trash {
-                    Text("agents.done.trash").font(.system(size: 14)).foregroundStyle(Theme.secondaryText)
+                    Text("agents.done.trash").font(Theme.mono(12.5)).foregroundStyle(Theme.secondaryText)
                 }
                 if !outcome.repositories.isEmpty && !model.dryRun { AgentsPruneHint(outcome: outcome) }
                 if failed {
@@ -156,33 +148,26 @@ struct AgentsDoneView: View {
                             ForEach(outcome.failed.sorted { $0.key < $1.key }, id: \.key) { id, reason in
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(verbatim: AgentsText.targetName(id))
-                                        .font(.system(size: 12, design: .monospaced)).lineLimit(1).truncationMode(.head)
-                                    Text(FailureText.describe(reason)).font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                                        .font(Theme.mono(11.5)).lineLimit(1).truncationMode(.head)
+                                    Text(FailureText.describe(reason)).font(Theme.mono(11.5)).foregroundStyle(Theme.secondaryText)
                                 }
                             }
                         }
                     }
                     .frame(maxHeight: 180)
                 }
-                HStack(spacing: 10) {
+                DoneButtons {
                     if !(model.report?.isEmpty ?? true) {
                         Button("agents.done.reviewMore") { model.reviewMore() }
-                            .buttonStyle(GlassButtonStyle(prominent: true, size: .large))
-                            .fixedSize()
                     }
                     if outcome.mode == .trash { Button("apps.done.openTrash") {
                         NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
-                    }
-                    .buttonStyle(GlassButtonStyle(size: .large))
-                    .fixedSize() }
+                    } }
                     Button("apps.done.log") { NSWorkspace.shared.open(CleanupLog.standard.directory) }
-                        .buttonStyle(GlassButtonStyle(size: .large))
-                        .fixedSize()
                 }
-                .padding(.top, 6)
             }
         } action: {
-            PrimaryRoundButton(title: "results.restart", module: .agents, action: model.restart)
+            PrimaryButton(title: "results.restart", action: model.restart)
         }
     }
 
@@ -206,7 +191,7 @@ struct AgentsPruneHint: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(outcome.mode == .trash ? "agents.prune.trash" : "agents.prune.permanent")
-                .font(.system(size: 13))
+                .font(Theme.mono(12))
                 .foregroundStyle(Theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
@@ -214,9 +199,9 @@ struct AgentsPruneHint: View {
                 NSPasteboard.general.setString(Self.command(outcome.repositories), forType: .string)
                 copied = true
             } label: {
-                Label(copied ? "agents.prune.copied" : "agents.prune.copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                IconLabel(copied ? "agents.prune.copied" : "agents.prune.copy", symbol: copied ? "checkmark" : "doc.on.doc")
             }
-            .buttonStyle(GlassButtonStyle())
+            .buttonStyle(AsciiButtonStyle())
             .fixedSize()
         }
     }

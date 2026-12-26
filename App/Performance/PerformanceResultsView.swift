@@ -4,29 +4,17 @@ import CleanYourMacCore
 
 struct PerformanceResultsView: View {
     var model: PerformanceFlowModel
-    @State private var appeared = false
-
-    private var tiles: [PerformanceTile] { model.report.map(PerformanceTile.tiles(for:)) ?? [] }
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            header.padding(.top, 28).padding(.bottom, 32)
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 20)], spacing: 20) {
-                    ForEach(Array(tiles.enumerated()), id: \.element.id) { i, tile in
-                        tileView(tile)
-                            .frame(height: 260)
-                            .opacity(appeared ? 1 : 0)
-                            .animation(.smooth(duration: 0.45).delay(Double(i) * 0.05), value: appeared)
-                    }
-                }
-                .padding(.horizontal, 28)
-                .padding(.bottom, 28)
-            }
-            .scrollIndicators(.never)
+        ResultsPage(module: "module.performance", headline: NSLocalizedString("perf.results.header", comment: ""),
+                    onBack: model.back, onRestart: model.restart) {
+            EmptyView()
+        } actions: {
+            Button("perf.results.viewAll") { model.openManager(.maintenance) }
+            HelperButton()
+        } cards: {
+            ForEach(model.report.map(PerformanceTile.tiles(for:)) ?? []) { card($0) }
         }
-        .onAppear { withAnimation(.smooth(duration: 0.5)) { appeared = true } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             HelperManager.shared.refresh()
             Task { await HelperManager.shared.checkVersion() }
@@ -34,79 +22,26 @@ struct PerformanceResultsView: View {
         .performancePrompts(model)
     }
 
-    private var topBar: some View {
-        ZStack {
-            Text("module.performance")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.secondaryText)
-            HStack(spacing: 18) {
-                Button { model.back() } label: {
-                    Label("review.back", systemImage: "chevron.left").font(.system(size: 13, weight: .medium))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.secondaryText)
-                Button { model.restart() } label: {
-                    Label("results.restart", systemImage: "arrow.counterclockwise").font(.system(size: 13, weight: .medium))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.secondaryText)
-                Spacer()
-            }
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
-        .frame(height: 40)
-    }
-
-    private var header: some View {
-        VStack(spacing: 16) {
-            Text("perf.results.header")
-                .font(.system(size: 30, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 640)
-            HStack(spacing: 10) {
-                Button("perf.results.viewAll") { model.openManager(.maintenance) }
-                    .buttonStyle(GlassButtonStyle(size: .large))
-                HelperButton()
-            }
+    private func section(_ kind: PerformanceTile.Kind) -> PerformanceFlowModel.Section {
+        switch kind {
+        case .maintenance, .freeUpRAM: .maintenance
+        case .loginItems: .loginItems
+        case .backgroundItems: .backgroundItems
+        case .thinSnapshots: .snapshots
         }
     }
 
-    private func tileView(_ tile: PerformanceTile) -> some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: -10) {
-                        ForEach(tile.icons, id: \.self) { CategoryBadge(symbol: $0, size: 36, module: .performance) }
-                    }
-                    .accessibilityHidden(true)
-                    .padding(.bottom, 4)
-                    Text(String(format: NSLocalizedString(titleKey(tile), comment: ""), tile.count))
-                        .font(.system(size: 19, weight: .medium))
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(LocalizedStringKey.dynamic("perf.tile.\(tile.kind.rawValue).description"))
-                        .font(.system(size: 14))
-                        .foregroundStyle(Theme.secondaryText)
-                        .lineLimit(2)
-                }
-                Spacer(minLength: 16)
-                HStack(spacing: 10) {
-                    Spacer()
-                    ForEach(tile.actions, id: \.self) { action in
-                        switch action {
-                        case .review(let section):
-                            Button("results.action.review") { model.openManager(section) }
-                                .buttonStyle(GlassButtonStyle(size: .large))
-                                .fixedSize()
-                        case .run(let ids):
-                            Button(LocalizedStringKey(tile.kind == .freeUpRAM ? "perf.action.freeUp" : "perf.action.runTasks")) {
-                                model.runTasks(ids)
-                            }
-                            .buttonStyle(GlassButtonStyle(prominent: true, size: .large))
-                            .fixedSize()
-                        }
-                    }
+    private func card(_ tile: PerformanceTile) -> some View {
+        ResultCard(name: LocalizedStringKey.dynamic("perf.section.\(section(tile.kind).rawValue)"),
+                   headline: String(format: NSLocalizedString(titleKey(tile), comment: ""), tile.count),
+                   detail: NSLocalizedString("perf.tile.\(tile.kind.rawValue).description", comment: "")) {
+            ForEach(tile.actions, id: \.self) { action in
+                switch action {
+                case .review(let section):
+                    Button("results.action.review") { model.openManager(section) }.buttonStyle(AsciiButtonStyle())
+                case .run(let ids):
+                    Button(LocalizedStringKey(tile.kind == .freeUpRAM ? "perf.action.freeUp" : "perf.action.runTasks")) { model.runTasks(ids) }
+                        .buttonStyle(AsciiButtonStyle(prominent: true))
                 }
             }
         }
@@ -135,17 +70,17 @@ struct PerformancePrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(title, isPresented: showConfirmation) {
-                Button("common.cancel", role: .cancel) { model.cancelConfirmation() }
+            .asciiAlert(Text(verbatim: title), isPresented: showConfirmation) {
+                DialogButton("common.cancel", role: .cancel) { model.cancelConfirmation() }
                 if case .startup(_, _, let owners) = model.confirmation, owners.count == 1 {
-                    Button("perf.confirm.openUninstaller") { model.openUninstaller(owners[0]) }
+                    DialogButton("perf.confirm.openUninstaller", secondary: true) { model.openUninstaller(owners[0]) }
                 }
-                Button(confirmButton, role: destructive ? .destructive : nil) { model.confirm() }
+                DialogButton(confirmButton, role: destructive ? .destructive : nil) { model.confirm() }
             } message: {
                 Text(message)
             }
-            .alert("perf.modern.title", isPresented: showHint) {
-                Button("common.ok") { model.dismissSettingsHint() }
+            .asciiAlert("perf.modern.title", isPresented: showHint) {
+                DialogButton("common.ok") { model.dismissSettingsHint() }
             } message: {
                 Text(String(format: NSLocalizedString("perf.modern.message", comment: ""),
                             (model.settingsHint ?? []).joined(separator: ", ")))

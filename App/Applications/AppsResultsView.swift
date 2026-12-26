@@ -6,110 +6,48 @@ struct AppsResultsView: View {
     var model: AppsFlowModel
     @State private var confirmRestart = false
     @State private var confirmAct = false
-    @State private var appeared = false
     @Environment(\.locale) private var locale
 
-    private var tiles: [AppsTile] { model.report.map(AppsTile.tiles(for:)) ?? [] }
+    private var headline: String {
+        let count = model.report?.apps.filter { $0.kind == .application }.count ?? 0
+        return String(format: NSLocalizedString(count == 1 ? "apps.results.header.one" : "apps.results.header.other", comment: ""), count)
+    }
 
     var body: some View {
-        VStack(spacing: 0) {
-            topBar
-            header.padding(.top, 28).padding(.bottom, 32)
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 20)], spacing: 20) {
-                    ForEach(Array(tiles.enumerated()), id: \.element.id) { i, tile in
-                        tileView(tile)
-                            .frame(height: 230)
-                            .opacity(appeared ? 1 : 0)
-                            .animation(.smooth(duration: 0.45).delay(Double(i) * 0.05), value: appeared)
-                    }
-                }
-                .padding(.horizontal, 28)
-                .padding(.bottom, 28)
-            }
-            .scrollIndicators(.never)
+        ResultsPage(module: "module.applications", headline: headline,
+                    onBack: model.back, onRestart: { confirmRestart = true }) {
+            if model.report?.updates.offline == true { IconLabel("apps.updates.offline", symbol: "wifi.slash") }
+        } actions: {
+            Button("apps.results.manage") { model.openManager(.uninstaller, filter: .all) }
+            HelperButton()
+        } cards: {
+            ForEach(model.report.map(AppsTile.tiles(for:)) ?? []) { card($0) }
         }
-        .onAppear { withAnimation(.smooth(duration: 0.5)) { appeared = true } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             HelperManager.shared.refresh()
             Task { await HelperManager.shared.checkVersion() }
         }
         .appsPrompts(model, confirmAct: $confirmAct)
-        .alert("results.restart.confirm.title", isPresented: $confirmRestart) {
-            Button("common.cancel", role: .cancel) {}
-            Button("results.restart", role: .destructive) { model.restart() }
+        .asciiAlert("results.restart.confirm.title", isPresented: $confirmRestart) {
+            DialogButton("common.cancel", role: .cancel) {}
+            DialogButton("results.restart") { model.restart() }
         } message: {
             Text("apps.restart.confirm.message")
         }
     }
 
-    private var topBar: some View {
-        ZStack {
-            Text("module.applications")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.secondaryText)
-            HStack(spacing: 18) {
-                Button { model.back() } label: {
-                    Label("review.back", systemImage: "chevron.left").font(.system(size: 13, weight: .medium))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.secondaryText)
-                Button { confirmRestart = true } label: {
-                    Label("results.restart", systemImage: "arrow.counterclockwise").font(.system(size: 13, weight: .medium))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Theme.secondaryText)
-                Spacer()
-            }
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
-        .frame(height: 40)
-    }
-
-    private var header: some View {
-        let count = model.report?.apps.filter { $0.kind == .application }.count ?? 0
-        return VStack(spacing: 16) {
-            Text(String(format: NSLocalizedString(count == 1 ? "apps.results.header.one" : "apps.results.header.other", comment: ""), count))
-                .font(.system(size: 32, weight: .semibold))
-            if model.report?.updates.offline == true {
-                Label("apps.updates.offline", systemImage: "wifi.slash")
-                    .font(.callout)
-                    .foregroundStyle(Theme.secondaryText)
-            }
-            HStack(spacing: 10) {
-                Button("apps.results.manage") { model.openManager(.uninstaller, filter: .all) }
-                    .buttonStyle(GlassButtonStyle(size: .large))
-                HelperButton()
-            }
+    private func section(_ kind: AppsTile.Kind) -> AppsFlowModel.Section {
+        switch kind {
+        case .uninstaller, .bit32: .uninstaller
+        case .macOSUpdates, .appUpdates: .updater
+        case .leftovers, .installers: .leftovers
         }
     }
 
-    private func tileView(_ tile: AppsTile) -> some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(title(tile))
-                            .font(.system(size: 19, weight: .medium))
-                            .lineLimit(3)
-                            .minimumScaleFactor(0.8)
-                        Text(LocalizedStringKey.dynamic("apps.tile.\(tile.kind.rawValue).description"))
-                            .font(.system(size: 15))
-                            .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(3)
-                    }
-                    Spacer(minLength: 0)
-                    CategoryBadge(symbol: tile.symbol, size: 40, module: .applications).accessibilityHidden(true)
-                }
-                Spacer(minLength: 16)
-                HStack(spacing: 10) {
-                    Spacer()
-                    ForEach(tile.actions, id: \.self) { action in
-                        button(action, tile: tile)
-                    }
-                }
-            }
+    private func card(_ tile: AppsTile) -> some View {
+        ResultCard(name: LocalizedStringKey.dynamic("apps.section.\(section(tile.kind).rawValue)"), headline: title(tile),
+                   detail: NSLocalizedString("apps.tile.\(tile.kind.rawValue).description", comment: "")) {
+            ForEach(tile.actions, id: \.self) { button($0, tile: tile) }
         }
     }
 
@@ -117,10 +55,10 @@ struct AppsResultsView: View {
         switch action {
         case .review(let section, let focus):
             Button("results.action.review") { model.openManager(section, filter: .all, focus: focus) }
-                .buttonStyle(GlassButtonStyle(size: .large))
+                .buttonStyle(AsciiButtonStyle())
         case .openSoftwareUpdate:
             Button("apps.tile.macOSUpdates.open") { model.perform(.openSoftwareUpdate) }
-                .buttonStyle(GlassButtonStyle(prominent: true, size: .large))
+                .buttonStyle(AsciiButtonStyle(prominent: true))
         case .removeRecommended:
             Button(tile.kind == .bit32 ? "apps.action.uninstall" : "apps.action.remove") {
                 guard let report = model.report else { return }
@@ -128,7 +66,7 @@ struct AppsResultsView: View {
                               scope: tile.kind == .bit32 ? [.appUninstall] : [.appLeftovers])
                 confirmAct = true
             }
-            .buttonStyle(GlassButtonStyle(prominent: true, size: .large))
+            .buttonStyle(AsciiButtonStyle(prominent: true))
         }
     }
 
@@ -167,23 +105,23 @@ struct AppsPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .alert(Text(String(format: NSLocalizedString(AppsFlowModel.confirmTitleKey(model.pendingLeaves), comment: ""), model.pendingLeaves.count)),
+            .asciiAlert(Text(String(format: NSLocalizedString(AppsFlowModel.confirmTitleKey(model.pendingLeaves), comment: ""), model.pendingLeaves.count)),
                    isPresented: $confirmAct) {
-                Button("common.cancel", role: .cancel) { model.cancelPrepared() }
+                DialogButton("common.cancel", role: .cancel) { model.cancelPrepared() }
                 if requirements.contains(.appManagement) {
-                    Button("permissions.openSettings") { PermissionsService.openSettings(.appManagement) }
+                    DialogButton("permissions.openSettings", secondary: true) { PermissionsService.openSettings(.appManagement) }
                 }
-                Button("apps.confirm.action") { model.act() }
+                DialogButton("apps.confirm.action") { model.act() }
             } message: {
                 Text(confirmMessage)
             }
             .sheet(isPresented: Binding(get: { model.quitPrompt != nil }, set: { if !$0 { model.cancelQuit() } })) {
                 QuitAppsSheet(model: model, confirmForce: $confirmForce)
             }
-            .alert("apps.reset.confirm.title", isPresented: Binding(get: { model.resetConfirmation != nil },
+            .asciiAlert("apps.reset.confirm.title", isPresented: Binding(get: { model.resetConfirmation != nil },
                                                                      set: { if !$0 && model.resetConfirmation != nil { model.cancelReset() } })) {
-                Button("common.cancel", role: .cancel) { model.cancelReset() }
-                Button("apps.reset.confirm.action", role: .destructive) { model.confirmReset() }
+                DialogButton("common.cancel", role: .cancel) { model.cancelReset() }
+                DialogButton("apps.reset.confirm.action", role: .destructive) { model.confirmReset() }
             } message: {
                 let list = (model.resetConfirmation?.leaves ?? []).map {
                     "• \($0.url?.path ?? $0.name) (\(SizeFormatter.string($0.size, locale: locale)))"
@@ -214,27 +152,28 @@ struct QuitAppsSheet: View {
     @State private var quitting = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("apps.quit.title").font(.title3.weight(.semibold))
-            Text(model.quitPrompt?.canContinue == true ? "apps.quit.message.reset" : "apps.quit.message").foregroundStyle(.secondary)
+        DialogFrame(width: 480) {
+            PixelTitle("apps.quit.title", size: 22)
+            Text(model.quitPrompt?.canContinue == true ? "apps.quit.message.reset" : "apps.quit.message").foregroundStyle(Theme.secondaryText)
             ForEach(model.quitPrompt?.apps ?? [], id: \.self) { app in
-                Label(app.name, systemImage: "app.fill")
+                IconLabel(verbatim: app.name, symbol: "app.fill")
             }
             if model.quitPrompt?.offerForce == true {
-                Text("apps.quit.notResponding").foregroundStyle(.orange)
+                Text("apps.quit.notResponding").foregroundStyle(Theme.warning)
             }
             if model.quitPrompt?.canContinue == true {
-                Text("apps.quit.resetWarning").font(.callout).foregroundStyle(.secondary)
+                Text("apps.quit.resetWarning").font(Theme.mono(12)).foregroundStyle(Theme.secondaryText)
             }
             HStack {
                 Spacer()
                 Button("common.cancel", role: .cancel) { model.cancelQuit() }
+                    .buttonStyle(AsciiButtonStyle(size: .large))
                     .keyboardShortcut(.cancelAction)
                 if model.quitPrompt?.offerForce == true {
-                    Button("apps.quit.force", role: .destructive) { confirmForce = true }
+                    Button("apps.quit.force", role: .destructive) { confirmForce = true }.buttonStyle(AsciiButtonStyle(danger: true, size: .large))
                 }
                 if model.quitPrompt?.canContinue == true {
-                    Button("apps.quit.continue") { model.continueWithoutQuitting() }
+                    Button("apps.quit.continue") { model.continueWithoutQuitting() }.buttonStyle(AsciiButtonStyle(size: .large))
                 }
                 Button {
                     quitting = true
@@ -243,17 +182,16 @@ struct QuitAppsSheet: View {
                         quitting = false
                     }
                 } label: {
-                    if quitting { ProgressView().controlSize(.small) } else { Text("apps.quit.action") }
+                    if quitting { AsciiSpinner() } else { Text("apps.quit.action") }
                 }
+                .buttonStyle(AsciiButtonStyle(prominent: true, size: .large))
                 .keyboardShortcut(.defaultAction)
                 .disabled(quitting)
             }
         }
-        .padding(24)
-        .frame(width: 420)
-        .alert("apps.quit.force.confirm.title", isPresented: $confirmForce) {
-            Button("common.cancel", role: .cancel) {}
-            Button("apps.quit.force", role: .destructive) { Task { await model.quitAndContinue(force: true) } }
+        .asciiAlert("apps.quit.force.confirm.title", isPresented: $confirmForce) {
+            DialogButton("common.cancel", role: .cancel) {}
+            DialogButton("apps.quit.force", role: .destructive) { Task { await model.quitAndContinue(force: true) } }
         } message: {
             Text("apps.quit.force.confirm.message")
         }

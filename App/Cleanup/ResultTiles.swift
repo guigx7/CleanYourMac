@@ -48,6 +48,9 @@ struct ResultTile: Identifiable, Equatable {
     var canClean: Bool { kind == .systemJunk }
     var category: CategoryID { kind.groups[0].category }
 
+    /// Nome curto, na moldura do cartão: a categoria, ou o grupo quando o cartão é só dele.
+    var name: LocalizedStringKey { kind.groups.count > 1 ? category.title : kind.groups[0].title }
+
     static func make(from report: ScanReport) -> [ResultTile] {
         Kind.allCases.compactMap { kind in
             let sizes = kind.groups.map { ($0, report.groups[$0]?.totalSize ?? 0) }

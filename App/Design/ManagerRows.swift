@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import CleanYourMacCore
 
-// Peças das listas dos Gerenciadores claros (Acúmulos, Agentes de IA): a tinta vem de quem usa.
+// Peças das listas dos Gerenciadores (Acúmulos, Agentes de IA).
 
 /// Cabeçalho de uma seção: nome e frase de descrição.
 struct ModuleSectionHeader<Trailing: View>: View {
@@ -13,10 +13,10 @@ struct ModuleSectionHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.title2.weight(.semibold))
+                Text(title).font(Theme.display(22))
                 Text(description)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .font(Theme.mono(12))
+                    .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
@@ -34,7 +34,6 @@ struct ModuleFileRow: View {
     var date: Date?
     var dateHelp: LocalizedStringKey
     var selected: Bool
-    var tint: Color
     /// Texto da segunda linha; sem ele, a pasta do arquivo abreviada com `~`.
     var subtitle: String? = nil
     var onToggle: () -> Void
@@ -42,23 +41,23 @@ struct ModuleFileRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            TriStateCheckbox(state: selected ? .on : .off, tint: tint, label: url.lastPathComponent, action: onToggle)
+            TriStateCheckbox(state: selected ? .on : .off, label: url.lastPathComponent, action: onToggle)
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().interpolation(.high).frame(width: 26, height: 26)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: url.lastPathComponent).lineLimit(1).truncationMode(.middle)
+                Text(verbatim: url.lastPathComponent).font(Theme.mono(12.5)).lineLimit(1).truncationMode(.middle)
                 Text(verbatim: subtitle ?? (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                    .font(Theme.mono(11)).foregroundStyle(Theme.secondaryText).lineLimit(1).truncationMode(.head)
             }
             .help(Text(verbatim: url.path))
             Spacer()
             if let date {
                 Text(verbatim: date.formatted(.dateTime.day().month(.abbreviated).year().locale(locale)))
-                    .font(.callout).foregroundStyle(.secondary).help(Text(dateHelp))
+                    .font(Theme.mono(12)).foregroundStyle(Theme.secondaryText).help(Text(dateHelp))
             }
-            Text(verbatim: SizeFormatter.string(size, locale: locale)).foregroundStyle(.secondary).monospacedDigit()
+            Text(verbatim: SizeFormatter.string(size, locale: locale)).font(Theme.mono(12.5)).foregroundStyle(Theme.secondaryText)
                 .frame(minWidth: 70, alignment: .trailing)
-            Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: { Image(systemName: "magnifyingglass") }
-                .buttonStyle(.borderless)
+            Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: { PixelIcon(symbol: "magnifyingglass") }
+                .buttonStyle(.plain)
                 .help(Text("apps.reveal"))
         }
         .padding(.vertical, 3)
@@ -73,38 +72,32 @@ struct ModuleGroupRow<Icon: View>: View {
     var count: Int
     var selectedCount: Int
     var expanded: Bool
-    var tint: Color
     /// Com estado, a linha ganha uma caixa que marca ou desmarca o grupo inteiro (`onCheck`).
     var checkState: SelectionModel.State? = nil
     var onCheck: () -> Void = {}
     var onExpand: () -> Void
     @ViewBuilder var icon: Icon
+    @Environment(\.palette) private var palette
     @Environment(\.locale) private var locale
 
     var body: some View {
         HStack(spacing: 10) {
             if let checkState {
-                TriStateCheckbox(state: checkState, tint: tint, label: title, action: onCheck)
+                TriStateCheckbox(state: checkState, label: title, action: onCheck)
             }
             Button(action: onExpand) {
                 HStack(spacing: 10) {
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right").frame(width: 14).foregroundStyle(.secondary)
+                    PixelIcon(symbol: expanded ? "chevron.down" : "chevron.right").frame(width: 14).foregroundStyle(Theme.secondaryText)
                     icon.frame(width: 30, height: 30)
-                    Text(verbatim: title).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: title).font(Theme.mono(12.5)).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     if selectedCount > 0 {
-                        Text(verbatim: "\(selectedCount)")
-                            .font(.caption.weight(.semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 7).padding(.vertical, 2)
-                            .background(Capsule().fill(tint))
+                        AsciiTag(text: Text(verbatim: "\(selectedCount)"), color: palette.accent, filled: true)
                             .help(Text("clutter.group.selectedHelp"))
                     }
-                    Text(verbatim: "\(count)")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                    AsciiTag(text: Text(verbatim: "\(count)"), color: Theme.secondaryText)
                         .help(Text("clutter.group.countHelp"))
-                    Text(verbatim: SizeFormatter.string(size, locale: locale)).foregroundStyle(.secondary).monospacedDigit()
+                    Text(verbatim: SizeFormatter.string(size, locale: locale)).font(Theme.mono(12.5)).foregroundStyle(Theme.secondaryText)
                         .frame(minWidth: 70, alignment: .trailing)
                 }
                 .padding(.vertical, 4)
@@ -123,8 +116,8 @@ struct ModuleEmptyView: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 36)).foregroundStyle(.secondary)
-            Text(text).foregroundStyle(.secondary)
+            PixelIcon(symbol: symbol, size: 39).foregroundStyle(Theme.secondaryText)
+            Text(text).foregroundStyle(Theme.secondaryText)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

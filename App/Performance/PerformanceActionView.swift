@@ -10,22 +10,22 @@ struct PerformanceActingView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .performance, isAnimating: true)
+            ModuleScene(module: .performance, stage: .scan)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
-                Text(LocalizedStringKey(tasks.isEmpty ? "perf.acting.items" : "perf.acting.tasks")).font(Theme.display(34))
+                PixelTitle(tasks.isEmpty ? "perf.acting.items" : "perf.acting.tasks", size: 34)
                 if model.stopRequested {
-                    Text("perf.acting.waitingAdmin").font(.system(size: 14)).foregroundStyle(Theme.secondaryText)
+                    Text("perf.acting.waitingAdmin").font(Theme.mono(12.5)).foregroundStyle(Theme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if tasks.isEmpty {
-                    ProgressView().controlSize(.small).tint(.white)
+                    AsciiSpinner()
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(tasks) { t in
                             HStack(spacing: 10) {
                                 TaskStatusIcon(status: model.taskStatus[t.id] ?? .waiting)
-                                Text(LocalizedStringKey.dynamic("perf.task.\(t.id.rawValue).title")).font(.system(size: 15, weight: .semibold))
+                                Text(LocalizedStringKey.dynamic("perf.task.\(t.id.rawValue).title")).font(Theme.mono(13, weight: .semibold))
                             }
                         }
                     }
@@ -35,7 +35,7 @@ struct PerformanceActingView: View {
             if tasks.isEmpty || model.stopRequested {
                 EmptyView()
             } else {
-                PrimaryRoundButton(title: "cleanup.action.stop", module: .performance, action: model.stopActing)
+                PrimaryButton(title: "cleanup.action.stop", secondary: true, action: model.stopActing)
             }
         }
     }
@@ -46,10 +46,10 @@ struct TaskStatusIcon: View {
 
     var body: some View {
         switch status {
-        case .waiting: Image(systemName: "circle").foregroundStyle(Theme.secondaryText)
-        case .running: ProgressView().controlSize(.small).tint(.white)
-        case .succeeded: Image(systemName: "checkmark.circle.fill").foregroundStyle(.white)
-        case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color(hex: 0xFFD2A0))
+        case .waiting: Text(verbatim: "[ ]").foregroundStyle(Theme.secondaryText)
+        case .running: AsciiSpinner()
+        case .succeeded: Text(verbatim: "[x]")
+        case .failed: Text(verbatim: "[!]").foregroundStyle(Theme.warning)
         }
     }
 }
@@ -73,43 +73,40 @@ struct PerformanceDoneView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .performance, isAnimating: false)
+            ModuleScene(module: .performance, stage: failed ? .idle : .done)
         } side: {
             VStack(alignment: .leading, spacing: 14) {
-                Text(LocalizedStringKey.dynamic(failed ? "perf.done.\(kindKey).partial" : "perf.done.\(kindKey).title")).font(Theme.display(38))
+                PixelTitle(failed ? "perf.done.\(kindKey).partial" : "perf.done.\(kindKey).title", size: 38)
                 Text(String(format: NSLocalizedString("perf.done.count", comment: ""), outcome.succeeded))
-                    .font(.system(size: 16))
+                    .font(Theme.mono(13))
                     .foregroundStyle(Theme.secondaryText)
                 if model.dryRun {
-                    Label("perf.done.dryRun", systemImage: "info.circle").font(.system(size: 14)).foregroundStyle(Theme.secondaryText)
+                    IconLabel("perf.done.dryRun", symbol: "info.circle").font(Theme.mono(12.5)).foregroundStyle(Theme.secondaryText)
                 }
                 if failed {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(outcome.failed.sorted { $0.key < $1.key }, id: \.key) { name, reason in
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(displayName(name)).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                                    Text(FailureText.describe(reason)).font(.system(size: 12)).foregroundStyle(Theme.secondaryText)
+                                    Text(displayName(name)).font(Theme.mono(12, weight: .semibold)).lineLimit(1)
+                                    Text(FailureText.describe(reason)).font(Theme.mono(11.5)).foregroundStyle(Theme.secondaryText)
                                 }
                             }
                         }
                     }
                     .frame(maxHeight: 180)
                 }
-                HStack(spacing: 10) {
+                DoneButtons {
                     if outcome.kind == .startup(.remove) {
                         Button("apps.done.openTrash") {
                             NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".Trash"))
                         }
-                        .buttonStyle(GlassButtonStyle(size: .large))
                     }
                     Button("apps.done.log") { NSWorkspace.shared.open(CleanupLog.standard.directory) }
-                        .buttonStyle(GlassButtonStyle(size: .large))
                 }
-                .padding(.top, 6)
             }
         } action: {
-            PrimaryRoundButton(title: "results.restart", module: .performance, action: model.restart)
+            PrimaryButton(title: "results.restart", action: model.restart)
         }
     }
 

@@ -26,7 +26,7 @@ struct RootView: View {
         return nil
     }
 
-    /// Telas claras em tela cheia: os Gerenciadores de Limpeza, Aplicativos, Desempenho, Acúmulos e Agentes de IA.
+    /// Telas cheias: os Gerenciadores de Limpeza, Aplicativos, Desempenho, Acúmulos e Agentes de IA.
     private var fullScreen: Bool {
         (module == .cleanup && cleanup.phase == .review) || (module == .applications && apps.managerOpen)
             || (module == .performance && performance.managerOpen) || (module == .clutter && clutter.managerOpen)
@@ -64,13 +64,14 @@ struct RootView: View {
                 apps.openManager(.uninstaller, filter: .all)
             }
         }
+        .environment(\.palette, Theme.palette(for: module))
+        .preferredColorScheme(.dark)
         .frame(minWidth: 1040, minHeight: 680)
     }
 
     private var main: some View {
         HStack(spacing: 0) {
-            SidebarView(selection: $module, page: $page, compact: page == nil && atIntro == false)
-                .animation(.smooth(duration: 0.35), value: atIntro)
+            SidebarView(selection: $module, page: $page, compact: page == nil && module == .spaceLens && lens.phase == .results)
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .topTrailing) {
@@ -78,19 +79,7 @@ struct RootView: View {
                 }
         }
         .ignoresSafeArea(.container, edges: .top)
-        .background(Theme.gradient(for: module).ignoresSafeArea())
-        .foregroundStyle(.white)
-    }
-
-    private var atIntro: Bool {
-        switch module {
-        case .applications: apps.phase == .intro
-        case .performance: performance.phase == .intro
-        case .clutter: clutter.phase == .intro
-        case .agents: agents.phase == .intro
-        case .spaceLens: lens.phase == .intro
-        default: cleanup.phase == .intro
-        }
+        .moduleSurface()
     }
 
     @ViewBuilder private var content: some View {

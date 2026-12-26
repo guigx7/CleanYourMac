@@ -25,30 +25,34 @@ struct UpdaterView: View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("apps.section.updater").font(.headline)
-                    Text("apps.updater.description").font(.caption).foregroundStyle(.secondary)
+                    Text("apps.section.updater").font(Theme.mono(13, weight: .semibold))
+                    Text("apps.updater.description").font(Theme.mono(11)).foregroundStyle(Theme.secondaryText)
                     if model.report?.updates.offline == true {
-                        Label("apps.updates.offline", systemImage: "wifi.slash").font(.caption).foregroundStyle(.orange)
+                        IconLabel("apps.updates.offline", symbol: "wifi.slash").font(Theme.mono(11)).foregroundStyle(Theme.warning)
                     }
                 }
                 .padding(14)
                 if list.isEmpty {
-                    Text("apps.updater.empty").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Text("apps.updater.empty").foregroundStyle(Theme.secondaryText).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    List(list, selection: $selected) { u in
-                        HStack(spacing: 10) {
-                            icon(u).frame(width: 28, height: 28)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(displayName(u)).lineLimit(1)
-                                Text(String(format: NSLocalizedString("apps.updater.version", comment: ""),
-                                            u.installedVersion.isEmpty ? "—" : u.installedVersion))
-                                    .font(.caption).foregroundStyle(.secondary)
+                    let current = list.first { $0.id == selected } ?? list.first
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(list) { u in
+                                NavRow(selected: u.id == current?.id) { selected = u.id } label: {
+                                    HStack(spacing: 10) {
+                                        icon(u).frame(width: 28, height: 28)
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(displayName(u)).lineLimit(1)
+                                            Text(String(format: NSLocalizedString("apps.updater.version", comment: ""),
+                                                        u.installedVersion.isEmpty ? "—" : u.installedVersion))
+                                                .font(Theme.mono(11)).opacity(0.75)
+                                        }
+                                    }
+                                }
                             }
                         }
-                        .tag(u.id)
-                        .padding(.vertical, 3)
                     }
-                    .listStyle(.inset)
                 }
             }
             .frame(width: 320)
@@ -68,7 +72,7 @@ struct UpdaterView: View {
         if let id = u.appID, let app = model.report?.apps.first(where: { $0.id == id }) {
             ItemIcon(source: .app(app.url))
         } else {
-            ItemIcon(source: .symbol("gearshape.fill"), tint: Theme.appsTint)
+            ItemIcon(source: .symbol("gearshape.fill"))
         }
     }
 
@@ -78,11 +82,11 @@ struct UpdaterView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 14) {
                         icon(u).frame(width: 56, height: 56)
-                        Text(displayName(u)).font(.title2.weight(.semibold))
+                        Text(displayName(u)).font(Theme.display(22))
                     }
                     grid(u)
                     if let notes = u.notes, !notes.isEmpty {
-                        Text("apps.updater.notes").font(.headline)
+                        Text("apps.updater.notes").font(Theme.mono(13, weight: .semibold))
                         Text(notes).textSelection(.enabled)
                     }
                     actionButtons(u)
@@ -90,22 +94,22 @@ struct UpdaterView: View {
                 .padding(24)
             }
         } else {
-            Text("apps.updater.empty").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Text("apps.updater.empty").foregroundStyle(Theme.secondaryText).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     private func grid(_ u: AppUpdate) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
-            GridRow { Text("apps.updater.source").foregroundStyle(.secondary); Text(LocalizedStringKey.dynamic("apps.source.\(u.source.rawValue)")) }
+            GridRow { Text("apps.updater.source").foregroundStyle(Theme.secondaryText); Text(LocalizedStringKey.dynamic("apps.source.\(u.source.rawValue)")) }
             GridRow {
-                Text("apps.updater.versions").foregroundStyle(.secondary)
+                Text("apps.updater.versions").foregroundStyle(Theme.secondaryText)
                 Text(verbatim: "\(u.installedVersion.isEmpty ? "—" : u.installedVersion) → \(u.availableVersion)")
             }
             if let date = u.releaseDate {
-                GridRow { Text("apps.updater.date").foregroundStyle(.secondary); Text(date.formatted(date: .long, time: .omitted)) }
+                GridRow { Text("apps.updater.date").foregroundStyle(Theme.secondaryText); Text(date.formatted(date: .long, time: .omitted)) }
             }
             if let size = u.size {
-                GridRow { Text("apps.updater.size").foregroundStyle(.secondary); Text(SizeFormatter.string(size, locale: locale)) }
+                GridRow { Text("apps.updater.size").foregroundStyle(Theme.secondaryText); Text(SizeFormatter.string(size, locale: locale)) }
             }
         }
     }
@@ -114,24 +118,24 @@ struct UpdaterView: View {
         HStack(spacing: 10) {
             switch u.action {
             case .openAppStore:
-                Button("apps.updater.open.appStore") { model.perform(u.action) }.buttonStyle(.borderedProminent)
+                Button("apps.updater.open.appStore") { model.perform(u.action) }.buttonStyle(AsciiButtonStyle(prominent: true, size: .large))
             case .openSoftwareUpdate:
-                Button("apps.updater.open.settings") { model.perform(u.action) }.buttonStyle(.borderedProminent)
+                Button("apps.updater.open.settings") { model.perform(u.action) }.buttonStyle(AsciiButtonStyle(prominent: true, size: .large))
             case .openApp(_, let notes):
-                Button("apps.updater.open.app") { model.perform(u.action) }.buttonStyle(.borderedProminent)
-                if let notes { Link("apps.updater.notes.link", destination: notes) }
+                Button("apps.updater.open.app") { model.perform(u.action) }.buttonStyle(AsciiButtonStyle(prominent: true, size: .large))
+                if let notes { Link("apps.updater.notes.link", destination: notes).buttonStyle(AsciiButtonStyle(size: .large)) }
             case .copyCommand(let command, let homepage):
-                Text(verbatim: command).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                Text(verbatim: command).font(Theme.mono(12.5)).textSelection(.enabled)
                 Button(copied ? "apps.updater.copied" : "apps.updater.copy") {
                     model.perform(u.action)
                     copied = true
                 }
-                .buttonStyle(.borderedProminent)
-                if let homepage { Link("apps.updater.homepage", destination: homepage) }
+                .buttonStyle(AsciiButtonStyle(prominent: true, size: .large))
+                if let homepage { Link("apps.updater.homepage", destination: homepage).buttonStyle(AsciiButtonStyle(size: .large)) }
             }
         }
         .controlSize(.large)
         .padding(.top, 6)
-        Text("apps.updater.stage1.hint").font(.caption).foregroundStyle(.secondary)
+        Text("apps.updater.stage1.hint").font(Theme.mono(11)).foregroundStyle(Theme.secondaryText)
     }
 }

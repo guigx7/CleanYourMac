@@ -59,7 +59,7 @@ struct PermissionGuideView: View {
                 .help(Text("guide.drag.help"))
                 .accessibilityLabel(Text("guide.drag.help"))
             VStack(alignment: .leading, spacing: 8) {
-                Text(pane == .fullDiskAccess ? "guide.fda.title" : "guide.apps.title").font(.headline)
+                Text(pane == .fullDiskAccess ? "guide.fda.title" : "guide.apps.title").font(Theme.mono(13, weight: .semibold))
                 Text("guide.step.drag").fixedSize(horizontal: false, vertical: true)
                 Text("guide.step.toggle").fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -72,6 +72,7 @@ struct PermissionGuideView: View {
         }
         .padding(18)
         .frame(width: 400)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .buttonStyle(AsciiButtonStyle())
+        .moduleSurface()
     }
 }

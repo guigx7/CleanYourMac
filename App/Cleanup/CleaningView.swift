@@ -34,26 +34,24 @@ struct CleaningView: View {
             ModuleScene(module: .cleanup, stage: .scan)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
-                Text("cleaning.title").font(Theme.display(34))
+                PixelTitle("cleaning.title", size: 34)
                 Text(String(format: NSLocalizedString("cleaning.current", comment: ""), model.cleaningItem?.name ?? "…"))
-                    .font(.system(size: 13, design: .monospaced))
+                    .font(Theme.mono(12))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1).truncationMode(.middle)
                     .contentTransition(.opacity)
-                ProgressView(value: model.cleaningFraction)
-                    .tint(Theme.accent(for: .cleanup))
-                    .animation(.smooth, value: model.cleaningFraction)
+                AsciiBar(value: model.cleaningFraction)
                 VStack(alignment: .leading, spacing: 2) {
-                    AnimatedBytes(bytes: model.freedBytes).font(Theme.display(40, weight: .bold))
-                    Text("cleaning.freed").font(.system(size: 13)).foregroundStyle(Theme.secondaryText)
+                    AnimatedBytes(bytes: model.freedBytes).font(Theme.display(40))
+                    Text("cleaning.freed").font(Theme.mono(12)).foregroundStyle(Theme.secondaryText)
                 }
             }
         } action: {
-            PrimaryRoundButton(title: "cleanup.action.stop") { confirmStop = true }
+            PrimaryButton(title: "cleanup.action.stop", secondary: true) { confirmStop = true }
         }
-        .alert("cleaning.stop.confirm.title", isPresented: $confirmStop) {
-            Button("cleaning.stop.continue", role: .cancel) {}
-            Button("cleanup.action.stop", role: .destructive) { model.stopCleaning() }
+        .asciiAlert("cleaning.stop.confirm.title", isPresented: $confirmStop) {
+            DialogButton("cleaning.stop.continue", role: .cancel) {}
+            DialogButton("cleanup.action.stop", role: .destructive) { model.stopCleaning() }
         } message: {
             Text("cleaning.stop.confirm.message")
         }
@@ -72,36 +70,34 @@ struct DoneView: View {
             ModuleScene(module: .cleanup, stage: model.hasFailures ? .idle : .done)
                 .overlay(alignment: .bottomTrailing) {
                     if model.hasFailures {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .font(.system(size: 64))
-                            .foregroundStyle(.white, Color.orange)
+                        PixelIcon(.warning, size: 65).foregroundStyle(Theme.warning)
                             .transition(.scale.combined(with: .opacity))
                     }
                 }
         } side: {
             VStack(alignment: .leading, spacing: 14) {
-                Text(model.hasFailures ? "failure.title" : "done.title").font(Theme.display(34))
+                PixelTitle(model.hasFailures ? "failure.title" : "done.title", size: 34)
                 if model.hasFailures {
                     Text("failure.message").foregroundStyle(Theme.secondaryText)
                 }
                 ForEach(totals, id: \.0) { key, bytes in
                     Text(String(format: NSLocalizedString(key, comment: ""), SizeFormatter.string(bytes, locale: locale)))
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(Theme.mono(14, weight: .semibold))
                 }
                 if report.dryRun {
-                    Label("done.simulated", systemImage: "info.circle").font(.callout).foregroundStyle(Theme.secondaryText)
+                    IconLabel("done.simulated", symbol: "info.circle").font(Theme.mono(12)).foregroundStyle(Theme.secondaryText)
                 }
                 if model.hasFailures {
                     HStack {
                         Button(showLog ? "failure.hideLog" : "failure.showLog") { withAnimation(.snappy) { showLog.toggle() } }
                         Button("failure.reviewRemaining") { model.reviewRemaining() }
                     }
-                    .buttonStyle(GlassButtonStyle())
+                    .buttonStyle(AsciiButtonStyle())
                     if showLog { CleanupLogView(model: model).transition(.opacity.combined(with: .move(edge: .top))) }
                 }
             }
         } action: {
-            PrimaryRoundButton(title: "done.ok", action: model.acknowledgeDone)
+            PrimaryButton(title: "done.ok", action: model.acknowledgeDone)
         }
     }
 
@@ -134,22 +130,22 @@ struct CleanupLogView: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
             }
-            .buttonStyle(GlassButtonStyle())
+            .buttonStyle(AsciiButtonStyle())
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.glassFill))
+        .background(Color.white.opacity(0.08))
     }
 
     private func row(_ item: JunkItem, status: LocalizedStringKey, reason: String?) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Text(status).font(.caption.weight(.semibold)).foregroundStyle(.orange).frame(width: 60, alignment: .leading)
+            Text(status).font(Theme.mono(11, weight: .semibold)).foregroundStyle(Theme.warning).frame(width: 60, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.name).font(.callout).lineLimit(1).truncationMode(.middle)
-                if let reason { Text(LocalizedStringKey(stringLiteral: reason)).font(.caption).foregroundStyle(Theme.secondaryText) }
+                Text(item.name).font(Theme.mono(12)).lineLimit(1).truncationMode(.middle)
+                if let reason { Text(LocalizedStringKey(stringLiteral: reason)).font(Theme.mono(11)).foregroundStyle(Theme.secondaryText) }
             }
             Spacer()
             if let url = item.url {
-                Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: { Image(systemName: "magnifyingglass") }
+                Button { NSWorkspace.shared.activateFileViewerSelecting([url]) } label: { PixelIcon(symbol: "magnifyingglass") }
                     .buttonStyle(.plain)
                     .help(Text("log.reveal"))
             }

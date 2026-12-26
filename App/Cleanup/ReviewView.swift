@@ -21,7 +21,22 @@ struct ReviewView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            topBar
+            ManagerTopBar(title: "review.title", search: $search, onBack: { if selection.hasChanges { confirmBack = true } else { model.closeReview() } }) {
+                Menu {
+                    ForEach(ReviewLogic.SortKey.allCases, id: \.self) { key in
+                        Button { sort.choose(key) } label: {
+                            if sort.key == key {
+                                Label(sortTitle(key), systemImage: sort.ascending ? "chevron.up" : "chevron.down")
+                            } else {
+                                Text(sortTitle(key))
+                            }
+                        }
+                    }
+                } label: {
+                    Text("review.sort") + Text(verbatim: ": ") + Text(sortTitle(sort.key)).foregroundColor(Theme.accent(for: .cleanup))
+                }
+                .asciiMenu()
+            }
             Divider()
             HStack(spacing: 0) {
                 categoryColumn.frame(width: 210)
@@ -37,9 +52,7 @@ struct ReviewView: View {
             Divider()
             footer
         }
-        .background(Color(nsColor: .windowBackgroundColor))
-        .foregroundStyle(.primary)
-        .tint(Theme.reviewTint)
+        .moduleSurface()
         .quickLookPreview($quickLookURL)
         .modifier(CleanConfirmation(model: model, pending: $pendingClean))
         .onAppear {
@@ -51,56 +64,19 @@ struct ReviewView: View {
             try? await Task.sleep(for: .milliseconds(250))
             debouncedSearch = search
         }
-        .alert("review.back.confirm.title", isPresented: $confirmBack) {
-            Button("common.cancel", role: .cancel) {}
-            Button("review.back") { model.closeReview() }
+        .asciiAlert("review.back.confirm.title", isPresented: $confirmBack) {
+            DialogButton("common.cancel", role: .cancel) {}
+            DialogButton("review.back") { model.closeReview() }
         } message: {
             Text("review.back.confirm.message")
         }
-        .alert(alertTitle, isPresented: Binding(get: { selection.pendingAlert != nil },
+        .asciiAlert(alertTitle, isPresented: Binding(get: { selection.pendingAlert != nil },
                                                  set: { if !$0 { selection.cancelPending() } })) {
-            Button("common.cancel", role: .cancel) { selection.cancelPending() }
-            Button(alertConfirm, role: .destructive) { selection.confirmPending() }
+            DialogButton("common.cancel", role: .cancel) { selection.cancelPending() }
+            DialogButton(alertConfirm, role: .destructive) { selection.confirmPending() }
         } message: {
             Text(alertMessage)
         }
-    }
-
-    // MARK: Barra superior
-
-    private var topBar: some View {
-        HStack(spacing: 12) {
-            Button {
-                if selection.hasChanges { confirmBack = true } else { model.closeReview() }
-            } label: {
-                Label("review.back", systemImage: "chevron.left")
-            }
-            .buttonStyle(.borderless)
-            .keyboardShortcut(.cancelAction)
-            Spacer()
-            Text("review.title").font(.headline)
-            Spacer()
-            TextField("review.search", text: $search)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 210)
-            Menu {
-                ForEach(ReviewLogic.SortKey.allCases, id: \.self) { key in
-                    Button { sort.choose(key) } label: {
-                        if sort.key == key {
-                            Label(sortTitle(key), systemImage: sort.ascending ? "chevron.up" : "chevron.down")
-                        } else {
-                            Text(sortTitle(key))
-                        }
-                    }
-                }
-            } label: {
-                Text("review.sort") + Text(verbatim: ": ") + Text(sortTitle(sort.key)).foregroundColor(Theme.reviewTint)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
     }
 
     private func sortTitle(_ key: ReviewLogic.SortKey) -> LocalizedStringKey {
@@ -110,38 +86,42 @@ struct ReviewView: View {
     // MARK: Colunas
 
     private var categoryColumn: some View {
-        List(CategoryID.cleanupCases, id: \.self, selection: Binding(get: { category }, set: { c in
-            guard let c else { return }
-            category = c
-            group = ReviewLogic.groups(in: c, report: report).first
-            expanded = []
-        })) { c in
-            Text(c.title).padding(.vertical, 5)
+        NavColumn {
+            ForEach(CategoryID.cleanupCases, id: \.self) { c in
+                NavRow(selected: category == c) {
+                    category = c
+                    group = ReviewLogic.groups(in: c, report: report).first
+                    expanded = []
+                } label: { Text(c.title) }
+            }
         }
-        .listStyle(.sidebar)
     }
 
     private var groupColumn: some View {
         VStack(alignment: .leading, spacing: 0) {
             header(title: category.title, description: "category.\(category.rawValue).description")
-            List(ReviewLogic.groups(in: category, report: report), id: \.self, selection: Binding(get: { group }, set: { g in
-                group = g
-                expanded = []
-            })) { g in
-                HStack(spacing: 12) {
-                    Image(systemName: g.symbol)
-                        .font(.system(size: 18))
-                        .foregroundStyle(Theme.reviewTint)
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(g.title).lineLimit(1)
-                        let selected = selection.selectedBytes(in: g)
-                        Text(SizeFormatter.string(selected > 0 ? selected : (report?.groups[g]?.totalSize ?? 0), locale: .current))
-                            .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                            .help(Text(selected > 0 ? "review.size.selected" : "review.size.total"))
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(ReviewLogic.groups(in: category, report: report), id: \.self) { g in
+                        NavRow(selected: group == g) {
+                            group = g
+                            expanded = []
+                        } label: { groupLabel(g) }
                     }
                 }
-                .padding(.vertical, 6)
+            }
+        }
+    }
+
+    private func groupLabel(_ g: GroupID) -> some View {
+        let selected = selection.selectedBytes(in: g)
+        return HStack(spacing: 12) {
+            PixelIcon(symbol: g.symbol, size: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(g.title).lineLimit(1)
+                Text(SizeFormatter.string(selected > 0 ? selected : (report?.groups[g]?.totalSize ?? 0), locale: .current))
+                    .font(Theme.mono(11)).opacity(0.75)
+                    .help(Text(selected > 0 ? "review.size.selected" : "review.size.total"))
             }
         }
     }
@@ -157,10 +137,9 @@ struct ReviewView: View {
                     emptyState(debouncedSearch.isEmpty ? Text("review.empty")
                                : Text(String(format: NSLocalizedString("review.search.none", comment: ""), debouncedSearch)))
                 } else {
-                    List {
+                    AsciiList {
                         ForEach(items) { item in itemRows(item, depth: 0) }
                     }
-                    .listStyle(.inset)
                 }
             } else {
                 emptyState(Text("review.empty"))
@@ -176,10 +155,9 @@ struct ReviewView: View {
             Button("review.select.none") { selection.select(.none, in: group) }
         } label: {
             Text("review.select") + Text(verbatim: ": ") + Text(presetTitle(selection.presetState(in: group)))
-                .foregroundColor(Theme.reviewTint)
+                .foregroundColor(Theme.accent(for: .cleanup))
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
+        .asciiMenu()
     }
 
     private func presetTitle(_ state: SelectionModel.PresetState) -> LocalizedStringKey {
@@ -194,9 +172,9 @@ struct ReviewView: View {
     private func header<Accessory: View>(title: LocalizedStringKey, description: String,
                                          @ViewBuilder accessory: () -> Accessory = { EmptyView() }) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.title2.weight(.semibold))
+            Text(title).font(Theme.display(22))
             Text(LocalizedStringKey(stringLiteral: description))
-                .font(.callout).foregroundStyle(.secondary)
+                .font(Theme.mono(12)).foregroundStyle(Theme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
             accessory()
         }
@@ -232,8 +210,8 @@ struct ReviewView: View {
 
     private func emptyState(_ text: Text) -> some View {
         VStack(spacing: 8) {
-            Image(systemName: "checkmark.circle").font(.system(size: 34)).foregroundStyle(Theme.reviewTint)
-            text.foregroundStyle(.secondary).multilineTextAlignment(.center)
+            PixelIcon(symbol: "checkmark.circle", size: 39).foregroundStyle(Theme.accent(for: .cleanup))
+            text.foregroundStyle(Theme.secondaryText).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -241,19 +219,19 @@ struct ReviewView: View {
     @ViewBuilder private var categoryEmptyState: some View {
         if ReviewLogic.emptyNeedsDiskAccess(category, hasFullDiskAccess: PermissionsService.hasFullDiskAccess()) {
             VStack(spacing: 10) {
-                Image(systemName: "lock.shield").font(.system(size: 44)).foregroundStyle(.orange)
-                Text(category.title).font(.title2.weight(.semibold))
-                Text("review.category.needsDiskAccess").foregroundStyle(.secondary)
+                PixelIcon(symbol: "lock.shield", size: 39).foregroundStyle(Theme.warning)
+                Text(category.title).font(Theme.display(22))
+                Text("review.category.needsDiskAccess").foregroundStyle(Theme.secondaryText)
                     .multilineTextAlignment(.center).frame(maxWidth: 360)
                 Button("permissions.openSettings") { PermissionsService.openSettings(.fullDiskAccess) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(AsciiButtonStyle(prominent: true, size: .large))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 10) {
-                Image(systemName: "checkmark.seal").font(.system(size: 44)).foregroundStyle(Theme.reviewTint)
-                Text(category.title).font(.title2.weight(.semibold))
-                Text("review.category.empty").foregroundStyle(.secondary)
+                PixelIcon(symbol: "checkmark.seal", size: 39).foregroundStyle(Theme.accent(for: .cleanup))
+                Text(category.title).font(Theme.display(22))
+                Text("review.category.empty").foregroundStyle(Theme.secondaryText)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -262,25 +240,11 @@ struct ReviewView: View {
     // MARK: Rodapé
 
     private var footer: some View {
-        HStack(spacing: 14) {
-            Spacer()
-            Text(String(format: NSLocalizedString(selection.selectedCount == 1 ? "review.selection.one" : "review.selection.other",
-                                                  comment: ""), selection.selectedCount))
-            Divider().frame(height: 16)
-            AnimatedBytes(bytes: selection.selectedBytes).foregroundStyle(.secondary)
-            Spacer()
-            Button {
-                pendingClean = selection.selectedItems
-            } label: {
-                Text("review.action.clean").frame(minWidth: 80)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(selection.selectedCount == 0)
+        ManagerFooter(count: selection.selectedCount, bytes: selection.selectedBytes) {
+            Button("review.action.clean") { pendingClean = selection.selectedItems }
+                .buttonStyle(AsciiButtonStyle(prominent: true, size: .large))
+                .disabled(selection.selectedCount == 0)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .background(.bar)
     }
 
     // MARK: Alertas de seleção
@@ -311,6 +275,7 @@ private struct ItemRow: View {
     var isExpanded: Bool
     var onToggle: () -> Void
     var onExpand: (() -> Void)?
+    @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: 12) {
@@ -320,32 +285,30 @@ private struct ItemRow: View {
                 Group {
                     if let key = item.titleKey, key != "xcode.simulators" { Text(LocalizedStringKey(stringLiteral: key)) } else { Text(item.name) }
                 }
-                .lineLimit(1).truncationMode(.middle)
+                .font(Theme.mono(12.5)).lineLimit(1).truncationMode(.middle)
                 if let detail = item.detail {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                    Text(detail).font(Theme.mono(11)).foregroundStyle(Theme.secondaryText)
                 }
             }
             if item.badge == .latest {
-                Text("ios.latest").font(.caption2.weight(.semibold))
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Capsule().fill(Theme.reviewTint.opacity(0.15)))
+                AsciiTag(text: Text("ios.latest"), color: palette.accent)
             }
             Spacer()
             if item.isRecommended {
-                Image(systemName: "sparkle")
-                    .foregroundStyle(Theme.reviewTint)
+                PixelIcon(symbol: "sparkle")
+                    .foregroundStyle(Theme.accent(for: .cleanup))
                     .help(Text("review.recommended"))
                     .accessibilityLabel(Text("review.recommended"))
             }
-            Text(SizeFormatter.string(item.totalSize, locale: .current))
-                .foregroundStyle(.secondary).monospacedDigit()
+            Text(SizeFormatter.string(item.totalSize, locale: .current)).font(Theme.mono(12.5))
+                .foregroundStyle(Theme.secondaryText)
                 .frame(width: 80, alignment: .trailing)
             if let onExpand {
                 Button(action: onExpand) {
-                    Image(systemName: "chevron.right")
+                    PixelIcon(symbol: "chevron.right")
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .help(Text("review.showContents"))
             } else {
                 Color.clear.frame(width: 16)
@@ -360,42 +323,31 @@ private struct ItemRow: View {
 /// Checkbox com estado misto.
 struct TriStateCheckbox: View {
     var state: SelectionModel.State
-    var tint: Color = Theme.reviewTint
     /// Nome do item, para o leitor de tela ("Marcar Foo.app").
     var label: String = ""
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 16))
-                .foregroundStyle(state == .off ? Color.secondary : tint)
+            CheckMark(state: state)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(String(format: NSLocalizedString("a11y.select", comment: ""), label)))
         .accessibilityValue(Text(LocalizedStringKey(state == .on ? "a11y.on" : state == .mixed ? "a11y.mixed" : "a11y.off")))
-    }
-
-    private var symbol: String {
-        switch state {
-        case .on: "checkmark.square.fill"
-        case .mixed: "minus.square.fill"
-        case .off: "square"
-        }
     }
 }
 
 /// Ícone do Finder para arquivos/apps, ou um símbolo.
 struct ItemIcon: View {
     var source: IconSource
-    var tint: Color = Theme.reviewTint
+    @Environment(\.palette) private var palette
 
     var body: some View {
         switch source {
         case .file(let url), .app(let url):
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().interpolation(.high)
         case .symbol(let name):
-            Image(systemName: name).resizable().scaledToFit().padding(4).foregroundStyle(tint)
+            PixelIcon(symbol: name, size: 26).foregroundStyle(palette.accent)
         }
     }
 }
