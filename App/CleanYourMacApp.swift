@@ -9,6 +9,7 @@ enum AppInfo {
 struct CleanYourMacApp: App {
     init() {
         ParityExport.runIfRequested()
+        AsciiLibrary.shared.preload(first: .cleanup)
         #if DEBUG
         DebugSnapshot.scheduleIfRequested()
         #endif

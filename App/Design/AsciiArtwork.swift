@@ -9,22 +9,65 @@ struct ModuleScene: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if let url = AsciiMovie.url(for: module) {
-            AsciiLayerView(url: url, stage: stage,
-                           animate: !reduceMotion && ProcessInfo.processInfo.environment["CYM_STATIC_ART"] == nil)
-                .aspectRatio(1.12, contentMode: .fit)
-                .frame(maxWidth: 700)
-                .accessibilityHidden(true)
+        AsciiLayerView(module: module, stage: stage,
+                       animate: !reduceMotion && ProcessInfo.processInfo.environment["CYM_STATIC_ART"] == nil)
+            .aspectRatio(1.12, contentMode: .fit)
+            .frame(maxWidth: 700)
+            .accessibilityHidden(true)
+    }
+}
+
+/// As cenas já lidas e o último quadro mostrado. Ler uma cena leva dezenas de milissegundos:
+/// todas são lidas uma vez, em segundo plano, quando o app abre.
+final class AsciiLibrary: @unchecked Sendable {
+    static let shared = AsciiLibrary()
+
+    private final class Entry {
+        let lock = NSLock()
+        var movie: AsciiMovie?
+        var loaded = false
+    }
+
+    private let entries = Dictionary(uniqueKeysWithValues: AppModule.allCases.map { ($0, Entry()) })
+    /// Trava à parte: guardar um quadro não pode esperar a leitura de outra cena.
+    private let lastLock = NSLock()
+    private var last: (module: AppModule, frame: AsciiMovie.Frame)?
+
+    /// A cena do módulo; se outra fila já a estiver lendo, espera por ela em vez de ler de novo.
+    func movie(for module: AppModule) -> AsciiMovie? {
+        let entry = entries[module]!
+        return entry.lock.withLock {
+            if !entry.loaded {
+                entry.loaded = true
+                entry.movie = AsciiMovie.url(for: module).flatMap { try? Data(contentsOf: $0) }.flatMap(AsciiMovie.init(data:))
+            }
+            return entry.movie
         }
+    }
+
+    func preload(first: AppModule) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = self.movie(for: first)
+            for module in AppModule.allCases { _ = self.movie(for: module) }
+        }
+    }
+
+    func lastFrame(of module: AppModule) -> AsciiMovie.Frame? {
+        lastLock.withLock { last?.module == module ? last?.frame : nil }
+    }
+
+    /// Só o módulo em cena guarda o quadro: ao voltar para outro, ele se monta de novo.
+    func remember(_ frame: AsciiMovie.Frame, of module: AppModule) {
+        lastLock.withLock { last = (module, frame) }
     }
 }
 
 private struct AsciiLayerView: NSViewRepresentable {
-    let url: URL
+    let module: AppModule
     let stage: AsciiStage
     let animate: Bool
 
-    func makeNSView(context: Context) -> AsciiNSView { AsciiNSView(url: url) }
+    func makeNSView(context: Context) -> AsciiNSView { AsciiNSView(module: module) }
 
     func updateNSView(_ view: AsciiNSView, context: Context) { view.show(stage, animate: animate) }
 
@@ -36,8 +79,8 @@ final class AsciiNSView: NSView {
     private var animate = true
     private var occlusion: NSObjectProtocol?
 
-    init(url: URL) {
-        player = AsciiPlayer(url: url)
+    init(module: AppModule) {
+        player = AsciiPlayer(module: module)
         super.init(frame: .zero)
         wantsLayer = true
         layer?.addSublayer(player.layer)
@@ -47,7 +90,7 @@ final class AsciiNSView: NSView {
 
     func show(_ stage: AsciiStage, animate: Bool) {
         self.animate = animate
-        player.show(stage)
+        player.show(stage, animate: animate)
         updatePlayback()
     }
 
@@ -83,7 +126,7 @@ final class AsciiNSView: NSView {
 
     override func layout() {
         super.layout()
-        player.resize(to: bounds.size, scale: window?.backingScaleFactor ?? 2)
+        player.resize(to: bounds.size, scale: window?.backingScaleFactor ?? 2, space: window?.colorSpace?.cgColorSpace)
     }
 }
 
@@ -91,10 +134,9 @@ final class AsciiNSView: NSView {
 /// `@unchecked Sendable`: todo o estado mutável só é tocado em `queue`; a camada recebe a imagem numa transação do CoreAnimation.
 private final class AsciiPlayer: @unchecked Sendable {
     let layer = CALayer()
-    private let url: URL
+    private let module: AppModule
     private let queue = DispatchQueue(label: "io.github.guigx7.CleanYourMac.ascii", qos: .userInteractive)
     private var movie: AsciiMovie?
-    private var loaded = false
     private var raster: AsciiRaster?
     private var timer: DispatchSourceTimer?
     private var stage: AsciiStage?
@@ -104,28 +146,41 @@ private final class AsciiPlayer: @unchecked Sendable {
     private var progress = 1.0
     private var size = CGSize.zero
     private var scale: CGFloat = 2
+    private var space: CGColorSpace?
 
-    init(url: URL) { self.url = url }
+    init(module: AppModule) { self.module = module }
 
     deinit { timer?.cancel() }
 
-    func show(_ new: AsciiStage) {
+    /// A cena se rearranja a partir da anterior: a desta view, a que o módulo mostrava na tela de antes ou, na
+    /// chegada ao módulo, nenhuma letra.
+    func show(_ new: AsciiStage, animate: Bool) {
         queue.async { [self] in
             guard stage != new else { return }
-            old = shown
-            progress = old == nil ? 1 : 0
+            load()
+            guard let movie else { return }
+            old = shown ?? AsciiLibrary.shared.lastFrame(of: module) ?? movie.blank
+            progress = animate ? 0 : 1
             stage = new
             index = 0
-            // Parada (Reduzir Movimento): vai direto para a cena nova.
-            if timer == nil { progress = 1; draw() }
+            draw()
+            // Janela escondida não anima: mostra a cena pronta em vez de ficar vazia.
+            if animate {
+                queue.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self, timer == nil else { return }
+                    progress = 1
+                    draw()
+                }
+            }
         }
     }
 
-    func resize(to newSize: CGSize, scale newScale: CGFloat) {
+    func resize(to newSize: CGSize, scale newScale: CGFloat, space newSpace: CGColorSpace?) {
         queue.async { [self] in
-            guard size != newSize || scale != newScale else { return }
+            guard size != newSize || scale != newScale || space != newSpace else { return }
             size = newSize
             scale = newScale
+            space = newSpace
             raster = nil
             draw()
         }
@@ -146,14 +201,13 @@ private final class AsciiPlayer: @unchecked Sendable {
                 timer?.cancel()
                 timer = nil
                 progress = 1
+                draw()
             }
         }
     }
 
     private func load() {
-        guard !loaded else { return }
-        loaded = true
-        movie = (try? Data(contentsOf: url)).flatMap(AsciiMovie.init(data:))
+        if movie == nil { movie = AsciiLibrary.shared.movie(for: module) }
     }
 
     private func advance() {
@@ -167,11 +221,12 @@ private final class AsciiPlayer: @unchecked Sendable {
         load()
         guard let movie, let stage, let clip = movie.clips[stage], size.width > 20, size.height > 20 else { return }
         if raster == nil {
-            raster = AsciiRaster(movie: movie, pixels: CGSize(width: size.width * scale, height: size.height * scale))
+            raster = AsciiRaster(movie: movie, pixels: CGSize(width: size.width * scale, height: size.height * scale), space: space)
         }
         var frame = clip[index % clip.count]
         if progress < 1, let old { frame = AsciiMovie.dissolve(from: old, to: frame, progress: progress) } else { old = nil }
         shown = frame
+        AsciiLibrary.shared.remember(frame, of: module)
         guard let raster, let image = raster.image(frame) else { return }
         // Tamanho exato em pixels e centralizado: as letras não são reamostradas.
         let w = CGFloat(image.width) / scale, h = CGFloat(image.height) / scale
@@ -194,8 +249,13 @@ struct AsciiRaster {
     private let masks: [UInt8]
     /// Pixel pronto (BGRA pré-multiplicado) para cada cor e cobertura.
     private let inks: [UInt32]
+    private let space: CGColorSpace
 
-    init?(movie: AsciiMovie, pixels: CGSize) {
+    /// `space` é o espaço de cor da tela: as cores são convertidas uma vez aqui, e não pelo sistema a cada quadro.
+    init?(movie: AsciiMovie, pixels: CGSize, space: CGColorSpace? = nil) {
+        let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
+        let target = space.flatMap { $0.model == .rgb && $0.supportsOutput ? $0 : nil } ?? srgb
+        self.space = target
         columns = movie.columns
         rows = movie.rows
         cellW = min(Int(pixels.width) / columns, Int(pixels.height * 0.58) / rows)
@@ -224,13 +284,18 @@ struct AsciiRaster {
         }
         self.masks = masks
 
+        let palette = movie.palette.map { rgb -> [Double] in
+            let color = CGColor(colorSpace: srgb, components: rgb.map { CGFloat($0) / 255 } + [1])
+            let parts = color?.converted(to: target, intent: .relativeColorimetric, options: nil)?.components ?? []
+            return parts.count >= 3 ? parts.prefix(3).map { min(max(Double($0), 0), 1) * 255 } : rgb.map(Double.init)
+        }
         var inks = [UInt32](repeating: 0, count: 256 * 16)
         for color in 0..<256 where color >> 3 < movie.palette.count {
-            let rgb = movie.palette[color >> 3], level = 0.42 + 0.58 * Double(color & 7) / 7
+            let rgb = palette[color >> 3], level = 0.42 + 0.58 * Double(color & 7) / 7
             for cover in 0..<16 {
                 let a = level * Double(cover) / 15
                 func channel(_ v: Double) -> UInt32 { UInt32((v * a).rounded()) }
-                inks[color << 4 | cover] = channel(255) << 24 | channel(Double(rgb[0])) << 16 | channel(Double(rgb[1])) << 8 | channel(Double(rgb[2]))
+                inks[color << 4 | cover] = channel(255) << 24 | channel(rgb[0]) << 16 | channel(rgb[1]) << 8 | channel(rgb[2])
             }
         }
         self.inks = inks
@@ -259,7 +324,7 @@ struct AsciiRaster {
         }
         guard let provider = CGDataProvider(data: data as CFData) else { return nil }
         return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                       space: space,
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }

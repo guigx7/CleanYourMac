@@ -20,6 +20,15 @@ of removed apps, old downloads, duplicates and everything AI coding tools leave 
 you exactly what it found. You review every item, and it removes only what you select. Nothing
 comes pre-checked. Available in English and Brazilian Portuguese.
 
+<p align="center">
+  <img src="docs/images/cleanup.png" width="49%" alt="Cleanup: a laptop drawn in letters throwing files into a trash can">
+  <img src="docs/images/performance.png" width="49%" alt="Performance: a speedometer drawn in letters">
+</p>
+<p align="center">
+  <img src="docs/images/ai-agents.png" width="49%" alt="AI Agents: a list of git worktrees, each with its status and size">
+  <img src="docs/images/space-lens.png" width="49%" alt="Space Lens: a magnifying glass over a storage map, drawn in letters">
+</p>
+
 ## Features
 
 ### Cleanup
@@ -87,6 +96,11 @@ Gets back the space AI coding agents leave behind:
 
 Memory, settings and history are never touched. Branches and commits are never deleted, and a worktree with pending work
 never goes whole.
+
+### Look
+The whole interface is made of characters: every module has its own animated ASCII scene for start, scan and done, with
+pixel titles, monospaced text and `[x]` checkboxes. Animations stop when the window is hidden and respect
+**Reduce Motion**.
 
 ### And also
 - Every cleanup writes a log to `~/Library/Logs/CleanYourMac/`.
@@ -181,6 +195,8 @@ maintainer's). **Debug builds simulate cleaning** by default (`CYM_DRY_RUN=0` tu
   cym agents [--json]
   ```
 
+- ASCII scenes: designed in 3D in `scripts/ascii/scenes.html` and recorded to `App/Resources/Ascii/` with
+  `scripts/ascii/bake.py <module>`. The app plays the recordings natively, with no external libraries.
 - Code layout:
 
   ```
@@ -188,7 +204,7 @@ maintainer's). **Debug builds simulate cleaning** by default (`CYM_DRY_RUN=0` tu
   App/       SwiftUI app (Cleanup, Applications, Performance, SpaceLens, Clutter, Agents)
   Helper/    Privileged daemon
   docs/re/   Behavior specs for every group
-  scripts/   Test, icon and string generation scripts
+  scripts/   Test, icon, ASCII scene and string generation scripts
   ```
 
 ## Contributing
@@ -207,9 +223,13 @@ version.
 - [x] **v0.5 My Clutter:** large and old files, duplicates, similar images and downloads
 - [x] **v0.6 AI Agents:** `node_modules` and build folders in git worktrees, old agent sessions
 - [x] **v0.7 Finished worktrees:** which ones are done and why, whole-folder removal, Trash or permanent
+- [x] **ASCII redesign:** new icon, animated scenes, and one visual style across the whole app
 - [ ] Updater, step 2: install apps from their own sites and from Homebrew, checking signatures
 - [ ] Developer ID signing and notarization
 
 ## License
 
 [MIT](LICENSE) © 2026 guigx7
+
+Bundled fonts: [Geist Mono](App/Resources/Fonts/OFL-GeistMono.txt) and [Jersey 15](App/Resources/Fonts/OFL-Jersey15.txt),
+under the SIL Open Font License.

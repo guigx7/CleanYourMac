@@ -55,6 +55,9 @@ struct RootView: View {
             }
         }
         .animation(.smooth(duration: 0.4), value: fullScreen)
+        // Fundo, lateral e conteúdo passam juntos para o módulo novo.
+        .animation(.smooth(duration: 0.35), value: module)
+        .animation(.smooth(duration: 0.35), value: page)
         .task { await HelperManager.shared.checkVersion() }
         .onAppear {
             // "Abrir no Desinstalador" a partir de um item de início.
@@ -72,7 +75,7 @@ struct RootView: View {
     private var main: some View {
         HStack(spacing: 0) {
             SidebarView(selection: $module, page: $page, compact: page == nil && module == .spaceLens && lens.phase == .results)
-            content
+            ZStack { content }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(alignment: .topTrailing) {
                     FullDiskAccessBanner().padding(.top, 12).padding(.trailing, 20)
@@ -85,11 +88,11 @@ struct RootView: View {
     @ViewBuilder private var content: some View {
         if let page {
             switch page {
-            case .settings: SettingsView()
-            case .about: AboutView()
+            case .settings: SettingsView().transition(.opacity)
+            case .about: AboutView().transition(.opacity)
             }
         } else {
-            moduleContent
+            moduleContent.transition(.opacity)
         }
     }
 

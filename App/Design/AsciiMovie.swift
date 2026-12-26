@@ -22,6 +22,12 @@ struct AsciiMovie: Sendable {
     let palette: [[UInt8]]
     let clips: [AsciiStage: [Frame]]
 
+    /// Quadro sem nenhuma letra.
+    var blank: Frame {
+        let empty = [UInt8](repeating: 0, count: columns * rows)
+        return Frame(glyphs: empty, colors: empty)
+    }
+
     init?(data: Data) {
         var bytes = [UInt8](data)[...]
         func take(_ n: Int) -> [UInt8]? {

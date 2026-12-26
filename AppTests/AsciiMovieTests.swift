@@ -46,6 +46,17 @@ import Testing
         #expect((400...600).contains(half))
     }
 
+    /// Na chegada ao módulo a cena se monta do vazio; entre fases, continua do último quadro dele.
+    @Test func scenesComeFromNothingOrFromTheLastFrame() throws {
+        let library = AsciiLibrary.shared
+        let movie = try #require(library.movie(for: .clutter)), frame = try #require(movie.clips[.idle]?.first)
+        #expect(movie.blank.glyphs.count == frame.glyphs.count && movie.blank.glyphs.allSatisfy { $0 == 0 })
+        #expect(AsciiMovie.dissolve(from: movie.blank, to: frame, progress: 0) == movie.blank)
+        library.remember(frame, of: .clutter)
+        #expect(library.lastFrame(of: .clutter) == frame)
+        #expect(library.lastFrame(of: .agents) == nil)
+    }
+
     @Test func rasterFitsTheSpaceAndDrawsSomething() throws {
         let (_, movie) = try cleanup()
         let raster = try #require(AsciiRaster(movie: movie, pixels: CGSize(width: 1080, height: 964)))
