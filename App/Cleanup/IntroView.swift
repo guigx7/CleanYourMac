@@ -6,7 +6,7 @@ struct IntroView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .cleanup, isAnimating: false)
+            ModuleScene(module: .cleanup, stage: .idle)
         } side: {
             VStack(alignment: .leading, spacing: 18) {
                 Text("cleanup.intro.title")

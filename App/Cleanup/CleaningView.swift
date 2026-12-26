@@ -31,7 +31,7 @@ struct CleaningView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .cleanup, isAnimating: true)
+            ModuleScene(module: .cleanup, stage: .scan)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
                 Text("cleaning.title").font(Theme.display(34))
@@ -68,12 +68,15 @@ struct DoneView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .cleanup, isAnimating: false)
+            // O visto já está na cena; com falhas, ela fica parada e o aviso aparece por cima.
+            ModuleScene(module: .cleanup, stage: model.hasFailures ? .idle : .done)
                 .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: model.hasFailures ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                        .font(.system(size: 64))
-                        .foregroundStyle(.white, model.hasFailures ? Color.orange : Theme.accent(for: .cleanup))
-                        .transition(.scale.combined(with: .opacity))
+                    if model.hasFailures {
+                        Image(systemName: "exclamationmark.circle.fill")
+                            .font(.system(size: 64))
+                            .foregroundStyle(.white, Color.orange)
+                            .transition(.scale.combined(with: .opacity))
+                    }
                 }
         } side: {
             VStack(alignment: .leading, spacing: 14) {

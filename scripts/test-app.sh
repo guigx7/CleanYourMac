@@ -6,5 +6,5 @@ xcodegen generate -q
 log=$(mktemp)
 xcodebuild -scheme CleanYourMac -destination 'platform=macOS' test > "$log" 2>&1
 status=$?
-grep -E "✘|\.swift:[0-9]+:[0-9]+: error:|Test run with|TEST (SUCCEEDED|FAILED)" "$log" | tail -20
+grep -E "✘| error: |Test run with|TEST (SUCCEEDED|FAILED)" "$log" | tail -20
 exit $status

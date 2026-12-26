@@ -7,7 +7,7 @@ struct ScanningView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .cleanup, isAnimating: true)
+            ModuleScene(module: .cleanup, stage: .scan)
         } side: {
             VStack(alignment: .leading, spacing: 16) {
                 Text("cleanup.scan.title")

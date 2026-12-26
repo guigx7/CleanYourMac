@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Animações ASCII dos módulos</title>
+<meta name="claude:search" content="Estudo de redesign do CleanYourMac: seis cenas 3D desenhadas em ASCII, uma por módulo do app de limpeza para Mac.  A pessoa escolhe o módulo, vê a tela inicial simulada e alterna entre parado, analisando e pronto. Fundo em degradê da cor de cada módulo; cada caractere é escolhido pela forma.">
+<style>
+:root{color-scheme:dark;--a:#0e3a1f;--b:#2f6b2a;--c:#8fb339;--x:#9bd15a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:#fff;background:var(--a);font:17px/1.5 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;overflow-x:clip}
+main{min-height:min(100%,880px);display:flex;flex-direction:column;background:linear-gradient(to top right,var(--a),var(--b) 62%,var(--c) 135%);padding:clamp(14px,2.4vw,32px) max(4vw,16px)}
+.stage{flex:1;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(20px,4vw,64px);align-items:center;max-width:1240px;width:100%;margin:0 auto}
+canvas{display:block;width:100%;aspect-ratio:1.12}
+h1{font-size:clamp(34px,4.6vw,52px);line-height:1.05;font-weight:650;margin:0 0 14px;text-wrap:balance}
+p{margin:0;max-width:44ch;color:#ffffffd9}
+.go{margin-top:28px;height:52px;padding:0 30px;border:0;border-radius:26px;background:#fff;color:var(--a);font-family:inherit;font-size:17px;line-height:1;font-weight:650;cursor:pointer}
+.seg{display:flex;flex-wrap:wrap;gap:4px;margin-top:22px}
+.seg button{height:44px;padding:0 16px;border:0;border-radius:22px;background:none;color:#fffc;font-family:inherit;font-size:16px;line-height:1;font-weight:400;cursor:pointer}
+.seg button[aria-pressed=true]{background:#ffffff26;color:#fff}
+.wall{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;max-width:1240px;width:100%;margin:clamp(14px,2vw,26px) auto 0}
+.wall button{padding:8px 8px 10px;border:0;border-radius:14px;color:#fff;font-family:inherit;font-size:14px;line-height:1.2;font-weight:600;cursor:pointer;background:linear-gradient(to top right,var(--a),var(--b) 70%,var(--c) 150%);box-shadow:inset 0 0 0 1px #ffffff24}
+.wall button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff}
+.wall canvas{margin-bottom:6px}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media(max-width:860px){.wall{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.stage{grid-template-columns:minmax(0,1fr);gap:14px}.go{margin-top:18px}.seg{margin-top:12px}}
+.down{align-self:center;margin-top:14px;height:44px;padding:0 20px;border:0;border-radius:22px;background:#ffffff1f;color:#fff;font-family:inherit;font-size:16px;cursor:pointer}
+.icon{background:#17171b;padding:clamp(36px,5vw,72px) max(4vw,16px)}
+.icon>*{max-width:1240px;margin-inline:auto}
+.icon h2{font-size:clamp(30px,3.6vw,42px);line-height:1.1;font-weight:650;margin:0 auto 10px}
+.icon p{max-width:1240px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px);margin-top:28px}
+.pair img{display:block;max-width:100%;height:auto}.pair .big{width:100%}
+.pair h3{font-size:20px;margin:6px 0 2px}.pair p{font-size:16px}
+.sizes{display:flex;align-items:flex-end;flex-wrap:wrap;gap:16px;margin-top:18px}
+.now{display:flex;align-items:center;gap:18px;margin-top:36px}.now img{width:96px;height:96px;flex:none}
+@media(max-width:560px){.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <section class="stage">
+    <canvas id="hero" role="img" aria-label="Animação em ASCII do módulo"></canvas>
+    <div>
+      <h1 id="title">Limpeza</h1>
+      <p id="sub">Encontre os arquivos que o Mac guarda sem precisar, revise e libere espaço.</p>
+      <button class="go" id="go">Analisar</button>
+      <div class="seg" id="seg" role="group" aria-label="Estado da animação">
+        <button data-m="idle" aria-pressed="true">Parado</button>
+        <button data-m="scan" aria-pressed="false">Analisando</button>
+        <button data-m="done" aria-pressed="false">Pronto</button>
+      </div>
+    </div>
+  </section>
+  <nav class="wall" id="wall" aria-label="Módulos"></nav>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script>
+{
+const T=THREE,{sin,cos,PI,min,max,floor,abs,hypot,random}=Math,TAU=PI*2;
+const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v,mix=(a,b,k)=>a+(b-a)*k,hash=n=>{const s=sin(n*127.1+11.7)*43758.5453;return s-floor(s)};
+const ease=k=>{k=cl(k);return k*k*(3-2*k)},span=(t,a,b)=>ease((t-a)/(b-a)),damp=(a,b,k,dt)=>mix(a,b,1-Math.exp(-dt*k));
+const pop=k=>{k=cl(k);return k===0?0:1+2.2*(k-1)**3+1.2*(k-1)**2};
+
+/* Na gravação (?bake=), LOOP é a duração do ciclo em segundos: as frequências se ajustam para o fim emendar no começo. */
+let LOOP=0;const fq=w=>LOOP?max(1,Math.round(w*LOOP/TAU))*TAU/LOOP:w,rate=v=>LOOP?max(1,Math.round(v*LOOP))/LOOP:v;
+
+/* ---------- Peças ---------- */
+const mat=(c,e=.03,r=.6)=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:e,roughness:r,metalness:.05});
+const mesh=(g,m,p,at)=>{const o=new T.Mesh(g,m);o.castShadow=o.receiveShadow=true;if(at)o.position.set(...at);if(p)p.add(o);return o};
+const group=(p,at)=>{const g=new T.Group();if(at)g.position.set(...at);p.add(g);return g};
+const rshape=(w,h,r)=>{const s=new T.Shape(),x=-w/2,y=-h/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s};
+const extrude=(s,d,b=.03)=>{const g=new T.ExtrudeGeometry(s,{depth:max(.001,d-2*b),bevelEnabled:b>0,bevelSize:b,bevelThickness:b,bevelSegments:2,curveSegments:10});g.translate(0,0,-(d-2*b)/2);return g};
+const rbox=(w,h,d,r=.12,b=.03)=>extrude(rshape(w-2*b,h-2*b,r),d,b);
+const box=(w,h,d)=>new T.BoxGeometry(w,h,d),cyl=(a,b,h,n=28,open=false)=>new T.CylinderGeometry(a,b,h,n,1,open),ball=(r,n=20)=>new T.SphereGeometry(r,n,n*.7|0);
+const poly=(pts)=>{const s=new T.Shape();pts.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();return s};
+const check=(p,m,k=1)=>{const g=group(p);mesh(extrude(poly([[-.62,.02],[-.42,.22],[-.12,-.1],[.46,.52],[.66,.32],[-.12,-.5]]),.16,.02),m,g);g.scale.setScalar(k);return g};
+const starGeo=(()=>{const p=[];for(let i=0;i<8;i++){const a=i*PI/4,r=i%2?.16:1;p.push([cos(a)*r,sin(a)*r])}return extrude(poly(p),.1,.01)})();
+class Stars{constructor(p,m,spots){this.s=spots.map(q=>mesh(starGeo,m,p,q));this.k=0}
+  step(t,dt,on){this.k=damp(this.k,on?1:0,3,dt);this.s.forEach((s,i)=>{s.scale.setScalar(max(.001,this.k*.42*max(0,sin(t*fq(1.5)+i*2.1))**1.5));s.rotation.z=t*(LOOP?fq(1.2)/4:.3)})}}
+/* Estilhaços: o que é apagado se desfaz em cubos pequenos. */
+class Burst{constructor(p,m,n=160){this.m=new T.InstancedMesh(box(1,1,1),m,n);this.m.frustumCulled=false;p.add(this.m);this.q=[];this.n=n;this.i=0;for(let i=0;i<n;i++)this.q.push({l:0,p:new T.Vector3(),v:new T.Vector3()});this.d=new T.Object3D()}
+  at(v,n=22,f=2.4){for(let i=0;i<n;i++){const o=this.q[this.i++%this.n];o.l=.6+random()*.6;o.p.copy(v).add(new T.Vector3(random()-.5,random()-.5,random()-.5).multiplyScalar(.6));o.v.set(random()-.5,random()*.9-.1,random()-.5).multiplyScalar(f*2)}}
+  step(dt){this.q.forEach((o,i)=>{if(o.l>0){o.l-=dt;o.v.y-=dt*2.2;o.p.addScaledVector(o.v,dt);o.v.multiplyScalar(1-dt*1.4)}this.d.position.copy(o.p);this.d.rotation.set(o.l*4,o.l*3,0);this.d.scale.setScalar(o.l>0?.13*min(1,o.l*2.2):.0001);this.d.updateMatrix();this.m.setMatrixAt(i,this.d.matrix)});this.m.instanceMatrix.needsUpdate=true}}
+const V=(x,y,z)=>new T.Vector3(x,y,z),UP=V(0,1,0);
+const link=(o,a,b)=>{const d=b.clone().sub(a),l=d.length();o.position.copy(a).addScaledVector(d,.5);o.scale.set(1,max(.001,l),1);o.quaternion.setFromUnitVectors(UP,d.normalize())};
+
+class Base{
+  constructor(c){this.c=c;this.s=new T.Scene();this.t=0;this.w=group(this.s);
+    this.cam=new T.PerspectiveCamera(30,1.12,.1,60);this.cam.position.set(0,2.2,14);this.cam.lookAt(0,0,0);
+    this.s.add(new T.HemisphereLight(0xffffff,0x223344,.32));
+    const k=new T.DirectionalLight(0xffffff,2.5);k.position.set(-6,8,5);k.castShadow=true;k.shadow.mapSize.set(1024,1024);Object.assign(k.shadow.camera,{left:-5,right:5,top:5,bottom:-5});k.shadow.bias=-.002;this.s.add(k);
+    const r=new T.DirectionalLight(0xffffff,1.1);r.position.set(6,3,-6);this.s.add(r);
+    this.white=mat(0xffffff);this.soft=mat(c.x);this.dim=mat(c.x,.02);this.dim.color.multiplyScalar(.5);this.hot=mat(c.h,.75);this.dark=mat(c.x,0);this.dark.color.multiplyScalar(.16)}
+  step(dt,m){this.t+=dt;this.run(dt,m,this.t)}
+}
+
+/* Limpeza: o lixo sai do Mac, cai na lixeira e some. */
+class Cleanup extends Base{
+  constructor(c){super(c);const L=this.lap=group(this.w,[-1.15,-1.25,0]);L.rotation.y=.42;
+    const b=mesh(rbox(4,2.6,.2,.2),this.white,L);b.rotation.x=-PI/2;
+    for(let r=0;r<4;r++)for(let k=0;k<11;k++)mesh(box(.25,.06,.22),this.dark,L,[-1.55+k*.31,.12,-.85+r*.3]);
+    mesh(box(1.1,.04,.6),this.soft,L,[0,.11,.78]);
+    const s=this.lid=group(L,[0,.1,-1.28]);s.rotation.x=-.22;
+    mesh(rbox(4,2.7,.14,.18),this.white,s,[0,1.4,0]);mesh(box(3.66,2.34,.04),this.dark,s,[0,1.42,.075]);
+    this.bars=[0,1,2,3].map(i=>mesh(box(1,.16,.05),this.soft,s,[0,2.18-i*.48,.11]));
+    this.beam=mesh(box(3.66,.07,.1),this.hot,s,[0,1,.15]);
+    this.ck=check(s,this.hot,1.25);this.ck.position.set(0,1.4,.2);
+    const B=this.bin=group(this.w,[2.55,-1.45,.9]);
+    for(let i=0;i<18;i++){const a=i/18*TAU,o=mesh(cyl(.045,.045,1.75,6),this.white,B);link(o,V(cos(a)*.68,-.85,sin(a)*.68),V(cos(a)*.9,.85,sin(a)*.9));o.scale.y=1}
+    for(const [y,r] of [[-.85,.69],[0,.79],[.85,.92]]){const o=mesh(new T.TorusGeometry(r,.07,8,36),this.white,B,[0,y,0]);o.rotation.x=PI/2}
+    mesh(cyl(.68,.68,.08),this.soft,B,[0,-.85,0]);
+    this.cap=group(B,[-.95,.98,0]);mesh(cyl(.98,.98,.12),this.white,this.cap,[.95,0,0]);mesh(rbox(.5,.16,.16,.05),this.white,this.cap,[.95,.14,0]);
+    const crumple=new T.IcosahedronGeometry(.32,1),p=crumple.attributes.position;for(let i=0;i<p.count;i++){const k=.78+.4*hash(floor(p.getX(i)*50)+floor(p.getY(i)*70)+floor(p.getZ(i)*90));p.setXYZ(i,p.getX(i)*k,p.getY(i)*k,p.getZ(i)*k)}crumple.computeVertexNormals();
+    this.j=[];for(let i=0;i<11;i++){const g=group(this.w),k=i%3;
+      if(k===0){mesh(rbox(.56,.72,.05,.05,.01),this.white,g);for(let q=0;q<3;q++)mesh(box(.36,.06,.07),this.dark,g,[0,.18-q*.17,0])}
+      else if(k===1)mesh(crumple,this.soft,g);else mesh(rbox(.46,.46,.46,.06),this.hot,g);
+      this.j.push({g,p:i/11,on:true})}
+    this.b=new Burst(this.w,this.hot,120);this.open=0;this.stars=new Stars(this.w,this.hot,[[-3.1,2.3,0],[1.5,2.3,0],[3.2,1.2,0],[2,.6,1],[-3.4,-.4,1]]);this.d=0}
+  run(dt,m,t){const sp=rate(m==='scan'?.42:.19);let near=0;this.d=damp(this.d,m==='done'?1:0,4,dt);
+    this.w.rotation.y=sin(t*fq(.4))*.09;
+    this.j.forEach((o,i)=>{const was=o.p;o.p+=dt*sp;if(o.p>=1){o.p-=1;o.on=m!=='done';o.s=LOOP?0:random();if(was<1&&o.g.visible)this.b.at(V(2.55,-.9,.9),7,1.1)}
+      if(!o.on&&m!=='done'&&o.p<.05)o.on=true;o.g.visible=o.on;const p=o.p,x0=-2.6+hash(i*3+floor(o.s*9||0))*2.6,k=ease(cl((p-.12)/.8));
+      const y0=.2+hash(i*7)*1.1,X=mix(x0,2.55,k),Y=mix(y0,-.75,k*k)+sin(k*PI)*2.1,Z=mix(.2,.9,k);
+      o.g.position.set(X,Y,Z);o.g.rotation.set(p*7+i,p*5+i*2,p*3);o.g.scale.setScalar(max(.001,pop(p/.13)*(1-.45*span(p,.8,1))));if(o.on&&p>.6&&p<.97)near=1});
+    this.open=damp(this.open,near,9,dt);this.cap.rotation.z=this.open*1.15;this.bin.rotation.z=sin(t*fq(26))*.02*near;
+    this.bars.forEach((b,i)=>{const w=mix(1.2+1.8*abs(sin(t*fq(.7)+i*1.9)),.001,this.d);b.scale.x=max(.001,w);b.position.x=-1.6+w/2});
+    this.beam.visible=m==='scan';this.beam.position.y=1.42+sin(t*fq(3.2))*1.05;
+    this.ck.scale.setScalar(max(.001,this.d*1.35));this.stars.step(t,dt,m==='done');this.b.step(dt)}
+}
+
+/* Desempenho: cada tarefa de manutenção concluída acende uma luz e empurra o ponteiro para cima. */
+class Performance extends Base{
+  constructor(c){super(c);const G=this.G=group(this.w,[0,.05,0]);G.scale.setScalar(.95);
+    const back=mesh(cyl(3.2,3.35,.5,64),this.dark,G,[0,0,-.3]);back.rotation.x=PI/2;mesh(new T.TorusGeometry(3.2,.2,16,80),this.white,G);
+    const AT=f=>(215-250*f)*PI/180;this.AT=AT;this.N=30;this.sg=[];
+    for(let i=0;i<this.N;i++){const a0=AT((i+.1)/this.N),a1=AT((i+.9)/this.N),sh=new T.Shape(),R=2.78,r=2.22;sh.absarc(0,0,R,a0,a1,true);sh.absarc(0,0,r,a1,a0,false);
+      const m=mat(c.x),f=i/(this.N-1);this.sg.push({o:mesh(extrude(sh,.16,.015),m,G,[0,0,.08]),m,f,v:0,on:new T.Color(f<.45?c.x:c.h).lerp(new T.Color(f<.45?c.h:0xffffff),f<.45?f/.45*.5:0)})}
+    for(let i=0;i<=10;i++){const a=AT(i/10),big=i%5===0,o=mesh(box(big?.42:.24,big?.12:.07,.1),this.white,G,[cos(a)*(big?1.86:1.94),sin(a)*(big?1.86:1.94),.06]);o.rotation.z=a}
+    this.nd=group(G,[0,0,.42]);mesh(extrude(poly([[-.6,-.2],[-.6,.2],[2.1,.085],[2.1,-.085]]),.14,.03),this.white,this.nd);mesh(extrude(poly([[1.05,-.15],[1.05,.15],[2.2,.09],[2.2,-.09]]),.16,.035),this.hot,this.nd,[0,0,.02]);
+    const hb=mesh(cyl(.36,.42,.35,32),this.white,G,[0,0,.42]);hb.rotation.x=PI/2;const h2=mesh(cyl(.17,.17,.1,20),this.hot,G,[0,0,.63]);h2.rotation.x=PI/2;
+    this.names=['MAIL','DNS','RAM','SPOTLIGHT'];this.lp=[-1.3,-.52,.2,1.12].map((x,i)=>{const m=mat(c.h),o=mesh(rbox(.56,.32,.14,.1,.02),m,G,[x,-1.5,.12]);return{o,m,v:0,x}});
+    this.off=new T.Color(c.x).multiplyScalar(.34);this.hc=new T.Color(c.h);this.val=.1;this.vel=0;this.p=.2;this.labels=this.names.map(n=>({t:n,v:new T.Vector3(),a:1,c:0xffffff}));
+    this.stars=new Stars(this.w,this.hot,[[-3.5,2.8,0],[3.5,2.6,0],[3.55,-2.6,0],[-3.5,-2.7,0]])}
+  run(dt,m,t){this.p=(this.p+dt/9)%1;const p=this.p,sc=t*1.35%4;let n=0;
+    this.lp.forEach((l,i)=>{const on=m==='done'?1:m==='scan'?(floor(sc)===i?1:.12):p>.1+i*.15&&p<.9?1:0;n+=m==='idle'?on:0;l.v=damp(l.v,on,10,dt);l.m.color.lerpColors(this.off,this.hc,l.v);l.m.emissive.copy(l.m.color);l.m.emissiveIntensity=.05+.8*l.v;
+      this.labels[i].v.set(l.x,-1.98,.1);this.labels[i].c=l.v>.5?0x8ff3ff:0xffd9b8;this.G.localToWorld(this.labels[i].v)});
+    const goal=m==='scan'?.5+.44*sin(t*2.5):m==='done'?.95+.008*sin(t*31):.08+n*.205+.008*sin(t*23);
+    this.vel+=((goal-this.val)*70-this.vel*9)*dt;this.val=cl(this.val+this.vel*dt,-.01,1.02);this.nd.rotation.z=this.AT(this.val);
+    this.sg.forEach(k=>{k.v=damp(k.v,k.f<=this.val?1:0,k.f<=this.val?30:7,dt);k.m.color.lerpColors(this.off,k.on,k.v);k.m.emissive.copy(k.m.color);k.m.emissiveIntensity=.04+.5*k.v;k.o.position.z=.08+.12*k.v});
+    this.w.rotation.set(-.16+sin(t*.6)*.05,sin(t*.45)*.3,0);this.stars.step(t,dt,m==='done')}
+}
+
+/* Aplicativos: o app aparece ligado a tudo o que espalhou pelo sistema; ao sair, puxa tudo de volta e some. */
+class Applications extends Base{
+  constructor(c){super(c);const A=this.A=group(this.w,[0,.1,.3]);mesh(rbox(2.6,2.6,.7,.62,.1),this.white,A);mesh(rbox(2.12,2.12,.12,.46,.02),this.dark,A,[0,0,.33]);
+    const ic=()=>group(A,[0,0,.46]),H=this.hot,W=this.white,z=.2;
+    const E=[g=>{mesh(box(.13,1.15,z),H,g,[-.28,.08,0]);mesh(box(.13,1.15,z),H,g,[.5,.2,0]);const b=mesh(box(.91,.26,z),H,g,[.11,.72,0]);b.rotation.z=.15;for(const[x,y]of[[-.46,-.5],[.32,-.38]]){const o=mesh(ball(.29),H,g,[x,y,0]);o.scale.set(1.1,.85,.6)}},
+      g=>{const r=mesh(rbox(1.55,1.05,z,.2),W,g,[0,-.06,0]);mesh(rbox(.5,.22,z,.06),W,g,[0,.52,0]);const q=mesh(cyl(.46,.46,.08,28),this.dark,g,[0,-.06,.1]);q.rotation.x=PI/2;mesh(new T.TorusGeometry(.38,.08,10,32),H,g,[0,-.06,.18]);const o=mesh(ball(.19),H,g,[0,-.06,.16]);o.scale.z=.6},
+      g=>[.5,1.05,.75,1.4].forEach((h,i)=>mesh(rbox(.28,h,z,.06,.02),i===3?H:W,g,[-.6+i*.4,-.7+h/2,0])),
+      g=>{const s=new T.Shape();s.moveTo(0,-.72);s.bezierCurveTo(-.95,-.05,-.8,.68,-.38,.68);s.bezierCurveTo(-.14,.68,0,.5,0,.34);s.bezierCurveTo(0,.5,.14,.68,.38,.68);s.bezierCurveTo(.8,.68,.95,-.05,0,-.72);mesh(extrude(s,z,.03),H,g)}];
+    this.e=E.map(f=>{const g=ic();f(g);return g});
+    const sh=mat(0xffffff,.12),fo=mat(c.x,.5),K={
+      doc:g=>{mesh(rbox(.8,1,.12,.08,.02),sh,g);for(let q=0;q<3;q++)mesh(box(q===2?.32:.52,.08,.14),this.dark,g,[q===2?-.1:0,.24-q*.22,.02])},
+      dir:g=>{mesh(rbox(1.12,.78,.2,.09,.02),fo,g);mesh(rbox(.48,.22,.18,.06,.02),fo,g,[-.29,.43,0]);mesh(box(1,.05,.22),this.dark,g,[0,.2,.01])},
+      gear:g=>{mesh(new T.TorusGeometry(.3,.13,10,28),sh,g);for(let q=0;q<8;q++){const a=q/8*TAU,o=mesh(box(.2,.17,.2),sh,g,[cos(a)*.47,sin(a)*.47,0]);o.rotation.z=a}},
+      db:g=>{for(let q=0;q<3;q++)mesh(cyl(.43,.43,.22,24),fo,g,[0,-.3+q*.3,0])}};
+    this.n=[['CACHES','db'],['AJUSTES','gear'],['SUPORTE','dir'],['REGISTROS','doc'],['COOKIES','db'],['ESTADO','doc'],['SCRIPTS','dir']].map(([t,k])=>{const g=group(this.w);K[k](g);const wm=mat(c.x,.7);
+      return{g,k,l:mesh(cyl(.045,.045,1,6),wm,this.w),b:[0,.5].map(o=>({o,m:mesh(ball(.11,10),this.hot,this.w)})),h:0,lb:{t,v:new T.Vector3(),a:0,c:0xffffff}}});
+    this.labels=this.n.map(o=>o.lb);this.b=new Burst(this.w,this.hot,260);this.p=.3;this.k=0;this.ck=check(this.w,this.hot,1);this.ck.position.set(1.35,-1.1,.95);this.d=0;this.stars=new Stars(this.w,this.hot,[[-2.6,2,0],[2.7,1.9,0],[-2.5,-1.7,.4],[3.1,-.2,0]])}
+  run(dt,m,t){const old=this.p;this.d=damp(this.d,m==='done'?1:0,4,dt);if(m==='idle')this.p+=dt/9;else this.p=damp(this.p,.45,3,dt);
+    if(old<.86&&this.p>=.86)this.b.at(V(0,.1,.5),110,3);if(this.p>=1){this.p=0;this.k=(this.k+1)%this.e.length}
+    const p=this.p,sw=cl((p-.62)/.24),app=pop(p/.08)*(1-span(p,.83,.87))*(1+.16*sw+.03*sw*sin(t*40));
+    this.e.forEach((e,i)=>e.visible=i===this.k);this.A.scale.setScalar(max(.001,app));this.A.rotation.set(sin(t*.7)*.1,sin(t*.55)*.4,sw*.05*sin(t*34));const spin=sin(t*.22)*.16,cur=t*1.7%8;
+    this.n.forEach((o,i)=>{const a=PI/2+i/7*TAU+spin,pull=cl((p-.62-i*.018)/.1),out=m==='idle'||this.p<.4?pop((p-.08-i*.03)/.12)*(1-pull*pull):1,r=max(0,out*(1-this.d));
+      const P=V(cos(a)*3.12*r,sin(a)*2.5*r+.22+.06*sin(t*1.4+i*2),(.35*sin(a*2+1)-.1)*r-.2);o.g.position.copy(P);o.g.rotation.set(sin(t+i)*.12,sin(t*.8+i)*.4,o.k==='gear'?t*.7:sin(t*.6+i)*.08);if(o.k==='db')o.g.rotation.x+=.3;
+      const hot=m==='scan'?(floor(cur)===i?1:0):pull>0&&pull<1?.8:0;o.h=damp(o.h,hot,hot?25:3,dt);const z=max(.001,cl(r*1.3)*(1+.28*o.h));o.g.scale.setScalar(z);
+      const A=V(0,.1,-.1);link(o.l,A,P);o.l.visible=r>.12;o.l.scale.x=o.l.scale.z=1+1.8*o.h;
+      o.b.forEach(q=>{const f=(t*(m==='scan'?1:.38)+q.o+i*.29)%1;q.m.visible=r>.4;q.m.position.lerpVectors(A,P,m==='idle'&&p<.6?f:1-f)});
+      o.lb.a=cl((r-.8)*8);o.lb.c=o.h>.4?0xffd45e:0xffffff;o.lb.v.copy(P);o.lb.v.y-=.78*z;this.w.localToWorld(o.lb.v)});
+    this.ck.scale.setScalar(max(.001,this.d*1.2));this.stars.step(t,dt,m==='done');this.b.step(dt)}
+}
+
+/* Acúmulos: a mesma foto aparece cinco vezes; as cópias se juntam na original e somem. */
+class Clutter extends Base{
+  constructor(c){super(c);this.q=[];const sky=mat(c.x,.12),hill=mat(0x0b4a50,.1),hill2=mat(0x126a70,.15);
+    for(let i=0;i<5;i++){const g=group(this.w),k=group(g,[0,2.1,0]);const fr=mat(0xffffff,.1);
+      mesh(rbox(2.7,3.3,.1,.1,.02),fr,k);const P=group(k,[0,.28,.06]);mesh(box(2.3,2.3,.04),sky,P);
+      mesh(cyl(.33,.33,.06,24),this.hot,P,[.55,.55,.04]).rotation.x=PI/2;
+      mesh(extrude(poly([[-1.15,-1.15],[-1.15,-.3],[-.45,.55],[.15,-.25],[.4,-1.15]]),.06,0),hill,P,[0,0,.05]);
+      mesh(extrude(poly([[-.35,-1.15],[.5,.1],[1.15,-.55],[1.15,-1.15]]),.06,0),hill2,P,[0,0,.09]);
+      mesh(box(1.5,.12,.04),this.dim,k,[-.35,-1.2,.06]);this.q.push({g,k,fr,x:0,gone:0,hot:0})}
+    this.w.position.y=-2.25;this.bar=mesh(box(.09,4.4,.09),this.hot,this.w,[0,2.3,1.3]);this.b=new Burst(this.w,this.hot,200);this.p=.1;
+    this.ck=check(this.w,this.hot,1);this.ck.position.set(1.35,.8,.9);this.d=0;this.stars=new Stars(this.w,this.hot,[[-2.6,4,0],[2.5,3.9,0],[-2.4,.9,.4],[3,2.3,0]]);this.o=0;this.white5=new T.Color(0xffffff);this.hc=new T.Color(c.h)}
+  run(dt,m,t){const old=this.p;this.d=damp(this.d,m==='done'?1:0,4,dt);if(m==='idle')this.p=(this.p+dt/8)%1;else this.p=damp(this.p,m==='scan'?.4:.8,3,dt);
+    const p=this.p,open=span(p,.02,.22)*(1-span(p,.54,.68)),flash=p>.42&&p<.7&&m==='idle';if(m==='idle'&&old<.68&&p>=.68)this.b.at(V(0,2.3,.5),80,2.7);
+    this.o=damp(this.o,m==='done'?0:open,9,dt);const X=sin(t*1.7)*3.2;this.bar.visible=m==='scan';this.bar.position.x=X;
+    this.w.rotation.y=sin(t*.5)*.16;
+    this.q.forEach((o,i)=>{const s=[0,-1,1,-2,2][i],a=-s*.33*this.o;o.g.rotation.z=a;o.g.position.set(s*.42*this.o,-abs(s)*.1*this.o,-i*.13);
+      const near=m==='scan'?cl(1-abs(o.g.position.x*1.0+sin(-a)*2.1-X)/.7):0;o.hot=damp(o.hot,max(near,flash&&i>0?.5+.5*sin(t*14):0),12,dt);
+      o.k.position.z=near*.35;o.k.position.y=2.1+near*.22;o.fr.color.lerpColors(this.white5,this.hc,o.hot);o.fr.emissive.copy(o.fr.color);o.fr.emissiveIntensity=.1+.6*o.hot;
+      o.g.visible=i===0||this.o>.03||m==='idle'&&p<.68&&p>.02});
+    this.ck.scale.setScalar(max(.001,this.d*1.3));this.stars.step(t,dt,m==='done');this.b.step(dt)}
+}
+
+/* Agentes de IA: cada robô trabalha numa branch e enche a worktree de caixas; quando termina, tudo isso sai e a main fica. */
+class Agents extends Base{
+  constructor(c){super(c);const y=-2.55;const tr=mesh(cyl(.13,.13,8.4,14),this.white,this.w,[0,y,0]);tr.rotation.z=PI/2;
+    this.nodes=[-3.6,-2.4,-1.2,0,1.2,2.4,3.6].map(x=>mesh(ball(.25),this.white,this.w,[x,y,0]));this.r=[];
+    [[-2.5,-.75],[.05,.7],[2.55,-.95]].forEach(([x,h],i)=>{const cv=new T.CatmullRomCurve3([V(x-1.15,y,0),V(x-.75,y+.25,0),V(x-.25,mix(y,h,.45),0),V(x-.05,h-.35,0),V(x,h-.05,0)]);
+      const tb=mesh(new T.TubeGeometry(cv,40,.09,10),this.soft,this.w),n=tb.geometry.index.count,g=group(this.w,[x,h,0]);
+      mesh(rbox(2.15,.14,1.1,.05,.02),this.soft,g);const R=group(g,[-.42,.08,.05]);R.scale.setScalar(1.22);
+      mesh(rbox(.78,.52,.5,.14),this.white,R,[0,.32,0]);const H=group(R,[0,.98,0]);mesh(rbox(1.12,.84,.72,.24,.05),this.white,H);mesh(rbox(.88,.5,.1,.16,.02),this.dark,H,[0,-.01,.36]);
+      const eyes=[-.21,.21].map(q=>mesh(ball(.115,12),this.hot,H,[q,0,.43]));mesh(cyl(.035,.035,.3,8),this.white,H,[0,.55,0]);const an=mesh(ball(.1,12),this.hot,H,[0,.75,0]);
+      const arms=[-1,1].map(q=>mesh(rbox(.15,.42,.18,.06,.02),this.soft,R,[q*.5,.3,.12]));
+      const bx=[[.52,.3,.1],[.96,.3,-.1],[.72,.74,0],[.78,1.17,.04]].map(q=>{const o=group(g,q);mesh(rbox(.42,.42,.42,.03,.02),this.soft,o);mesh(box(.44,.08,.44),this.dark,o);return o});
+      this.r.push({tb,n,g,R,H,eyes,an,arms,bx,p:[.52,.28,.02][i],x,h,z:0})});
+    this.b=new Burst(this.w,this.hot,260);this.halo=mesh(new T.TorusGeometry(1.15,.045,8,40),this.hot,this.w);this.halo.rotation.x=PI/2;this.d=0;this.stars=new Stars(this.w,this.hot,[[-2.8,1.9,0],[2.6,2.1,0],[-1.6,-.6,.5],[3.2,-.6,0]])}
+  run(dt,m,t){this.d=damp(this.d,m==='done'?1:0,3,dt);this.w.rotation.y=sin(t*.35)*.12;
+    this.r.forEach((o,i)=>{const old=o.p,mid=i===1;
+      if(m==='idle')o.p=(o.p+dt/11)%1;else if(m==='scan')o.p=damp(o.p,.6,2,dt);else o.p=mid?damp(o.p,.6,3,dt):o.p<.74?min(.99,o.p+dt*.35):min(.985,o.p+dt*.25);
+      const p=o.p,gone=[.76,.79,.82,.85];gone.forEach((q,k)=>{if(m!=='scan'&&old<q&&p>=q)this.b.at(V(o.x+.6,o.h+.3+.25*k,.2),16,1.5)});
+      if(old<.9&&p>=.9)this.b.at(V(o.x-.4,o.h+.8,.2),34,1.9);
+      const grow=span(p,0,.13)*(1-span(p,.91,.985));o.tb.geometry.setDrawRange(0,floor(o.n*grow/60)*60);
+      o.g.scale.setScalar(max(.001,pop((p-.11)/.07)*(1-span(p,.88,.92))));
+      const work=p>.18&&p<.68&&!(m==='done'),z=m==='done'||p>=.7?1:0;o.z=damp(o.z,z,6,dt);
+      o.bx.forEach((b,k)=>{const clear=mid&&m==='done';b.scale.setScalar(max(.001,pop((p-.24-k*.1)/.05)*(p<gone[k]&&!(clear&&this.d>.25+k*.15)?1:0)))});
+      o.H.rotation.set(.25*o.z+(work?.08*sin(t*7+i):0),work?.35*sin(t*1.1+i*2):0,.16*o.z);o.H.position.y=.98+(work?.03*sin(t*9+i):-.05*o.z);
+      const bl=(t*.7+i*.31)%1<.05;o.eyes.forEach(e=>e.scale.set(1,max(.16,(bl?.16:1)*(1-.86*o.z)),1));
+      o.arms.forEach((a,k)=>{a.rotation.x=work?-.9+.45*sin(t*13+k*PI+i):0});o.an.scale.setScalar(work?1+.4*sin(t*8+i):.8)});
+    const q=(t*.6)%3,j=floor(q),o=this.r[j];this.halo.visible=m==='scan';this.halo.position.set(o.x,o.h+(q-j)*2.1,0);
+    this.nodes.forEach((n,i)=>n.scale.setScalar(1+.35*max(0,sin(t*2.2-i*.8))));this.stars.step(t,dt,m==='done');this.b.step(dt)}
+}
+
+/* Lupa de Espaço: o disco vira um mapa de blocos (maior = ocupa mais); a lupa passa e revela cada pasta. */
+class SpaceLens extends Base{
+  constructor(c){super(c);const D=this.D=group(this.w);mesh(rbox(7,5.3,.2,.3),this.dark,D,[0,0,-.3]);
+    const R=[[0,0,3.05,3.1],[3.05,0,2.15,1.85],[5.2,0,1.4,1.05],[5.2,1.05,1.4,.8],[3.05,1.85,1.25,1.25],[4.3,1.85,2.3,1.25],[0,3.1,1.7,1.8],[1.7,3.1,1.35,1.05],[1.7,4.15,1.35,.75],[3.05,3.1,2.1,1.8],[5.15,3.1,1.45,.95],[5.15,4.05,1.45,.85]];
+    this.k=R.map(([x,y,w,h],i)=>{const m=mat(c.x),X=x+w/2-3.3,Y=2.45-y-h/2,g=group(D,[X,Y,0]);mesh(rbox(w-.2,h-.2,.3,.1,.05),m,g);
+      if(w>1.3&&h>1){mesh(rbox(.5,.34,.08,.05,.01),this.dark,g,[-w/2+.55,h/2-.45,.18]);mesh(rbox(.24,.12,.08,.03,.01),this.dark,g,[-w/2+.43,h/2-.25,.18])}
+      return{g,m,X,Y,w,h,v:0,c:new T.Color(c.x).lerp(new T.Color(0xffffff),[.75,.1,.5,0,.35,.6,.15,.7,.3,.05,.55,.2][i]).multiplyScalar([1.05,.62,.8,.55,.75,.95,.7,1,.6,.5,.85,.62][i])}});
+    const L=this.L=group(this.w);mesh(new T.TorusGeometry(1.35,.16,14,56),this.white,L);mesh(new T.TorusGeometry(1.16,.04,8,48),this.hot,L);
+    const H=mesh(cyl(.17,.24,1.9,16),this.white,L);link(H,V(1.02,-1.02,0),V(2.35,-2.35,.1));H.scale.y=1;const N=mesh(cyl(.25,.25,.3,16),this.hot,L);link(N,V(1.02,-1.02,0),V(1.2,-1.2,0));N.scale.y=1;
+    const shine=mesh(new T.TorusGeometry(.85,.045,8,20,.9),this.white,L);shine.rotation.z=1.9;
+    this.hc=new T.Color(c.h);this.q=V(0,0,1.7);this.u=0;this.w.scale.setScalar(.95)}
+  run(dt,m,t){this.u+=dt*(m==='scan'?1.9:.6);this.w.rotation.set(-.1+sin(t*.5)*.05,-.2+sin(t*.37)*.14,0);
+    const to=m==='done'?V(-1.75,.95,1.6):V(cos(this.u)*2,sin(this.u*1.63)*1.35+.25,1.7);this.q.lerp(to,1-Math.exp(-dt*5));this.L.position.copy(this.q);this.L.rotation.z=sin(t*.8)*.08;
+    this.k.forEach((k,i)=>{const dx=max(0,abs(k.X-this.q.x)-k.w/2),dy=max(0,abs(k.Y-this.q.y)-k.h/2),near=m==='done'?(i?0:1):cl(1.15-hypot(dx,dy)/.75);
+      k.v=damp(k.v,near,8,dt);k.g.position.z=k.v*.65;k.g.scale.setScalar(1+.05*k.v);k.m.color.lerpColors(k.c,this.hc,k.v);k.m.emissive.copy(k.m.color);k.m.emissiveIntensity=.03+.4*k.v})}
+}
+
+const MODS=[
+ {id:'limpeza',n:'Limpeza',s:'Encontre os arquivos que o Mac guarda sem precisar, revise e libere espaço.',scan:'Analisando o Mac…',c:['#0e3a1f','#2f6b2a','#8fb339'],x:0x9fe35f,h:0xffe066,k:Cleanup},
+ {id:'desempenho',n:'Desempenho',s:'Rode as tarefas de manutenção que fazem sentido neste Mac e decida quais apps abrem com ele ou ficam rodando em segundo plano.',scan:'Conferindo este Mac…',c:['#5a1a0c','#a2401a','#e08a3c'],x:0xffb06a,h:0x8ff3ff,k:Performance},
+ {id:'aplicativos',n:'Aplicativos',s:'Veja cada app do Mac com os arquivos que ele espalha pelo sistema, descubra quais estão desatualizados e limpe o que apps já removidos deixaram para trás.',scan:'Olhando seus apps…',c:['#15175e','#2a3fb0','#4f86e6'],x:0x8fbcff,h:0xffd45e,k:Applications},
+ {id:'acumulos',n:'Acúmulos',s:'Encontre arquivos grandes esquecidos, cópias, imagens quase iguais e downloads antigos, e decida o que sai.',scan:'Procurando acúmulos…',c:['#06343a','#0e6a72','#2fb3b0'],x:0x6fe9dc,h:0xffb59a,k:Clutter},
+ {id:'agentes',n:'Agentes de IA',s:'Veja quais worktrees já terminaram e recupere o espaço que os agentes de programação deixam para trás.',scan:'Olhando os agentes…',c:['#111a33','#2b3a67','#5c6fb1'],x:0x9fb4ff,h:0x86ffb4,k:Agents},
+ {id:'espaco',n:'Lupa de Espaço',s:'Veja o que ocupa o disco num mapa que dá para percorrer pasta por pasta e mande para o Lixo o que você não precisa.',scan:'Medindo o armazenamento…',c:['#1e0b4a','#4a1fa0','#7b55e0'],x:0xb79cff,h:0xff9adb,k:SpaceLens}];
+
+/* ---------- 3D → ASCII pela forma do caractere ----------
+   Cada célula vira 6 amostras de luz (2×3). Cada caractere também tem 6 medidas de quanto preenche essas regiões.
+   Vence o caractere mais parecido, então bordas viram / \ _ | e superfícies viram textura. */
+const CW=.58,CH=[];for(let i=32;i<127;i++)CH.push(String.fromCharCode(i));
+const FONT='ui-monospace,"SF Mono",Menlo,Consolas,monospace';
+const glyphs=(()=>{const w=24,h=42,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.font='600 40px '+FONT;const f=40*w/x.measureText('0').width;x.font='600 '+f+'px '+FONT;x.textBaseline='middle';x.textAlign='center';x.fillStyle='#fff';
+  const v=CH.map(g=>{x.clearRect(0,0,w,h);x.fillText(g,w/2,h/2+1);const d=x.getImageData(0,0,w,h).data,o=[0,0,0,0,0,0];for(let j=0;j<h;j++)for(let i=0;i<w;i++)o[floor(j/14)*2+(i<12?0:1)]+=d[(j*w+i)*4+3];return o.map(q=>q/255/168)});
+  const top=[0,1,2,3,4,5].map(k=>max(...v.map(q=>q[k])));return v.map(q=>q.map((a,k)=>a/top[k]))})();
+const cache=new Int16Array(8**6).fill(-1);
+const match=v=>{let key=0;for(let i=0;i<6;i++)key=key*8+v[i];if(cache[key]>=0)return cache[key];let b=0,bd=9e9;glyphs.forEach((g,i)=>{let d=0;for(let k=0;k<6;k++){const e=g[k]-v[k]/7;d+=e*e}if(d<bd){bd=d;b=i}});return cache[key]=b};
+let gl;try{gl=new T.WebGLRenderer({antialias:false,alpha:true,premultipliedAlpha:false})}catch(e){document.getElementById('sub').textContent='Este navegador não abriu o WebGL, então a animação não aparece.';throw e}
+gl.shadowMap.enabled=true;gl.setClearColor(0,0);gl.toneMapping=T.ACESFilmicToneMapping;gl.outputColorSpace=T.SRGBColorSpace;
+const post=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1);
+const atlas=(cell)=>{const c=document.createElement('canvas'),h=Math.round(cell/CW);c.width=cell*16;c.height=h*6;const x=c.getContext('2d');x.font='600 100px '+FONT;x.font='600 '+cell*100/x.measureText('0').width+'px '+FONT;x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';CH.forEach((g,i)=>x.fillText(g,(i%16+.5)*cell,(floor(i/16)+.5)*h+cell*.04));const t=new T.CanvasTexture(c);t.minFilter=t.magFilter=T.LinearFilter;t.generateMipmaps=false;return t};
+const pm=new T.ShaderMaterial({transparent:true,depthTest:false,uniforms:{d:{value:null},a:{value:null},s:{value:new T.Vector2()}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'varying vec2 u;uniform sampler2D d,a;uniform vec2 s;void main(){vec2 p=vec2(u.x,1.-u.y)*s,c=floor(p),f=p-c;vec4 q=texture2D(d,(c+.5)/s);float g=floor(q.a*255.+.5);vec2 k=vec2(mod(g,16.),floor(g/16.));float v=texture2D(a,vec2((k.x+clamp(f.x,.02,.98))/16.,1.-(k.y+clamp(f.y,.02,.98))/6.)).a;float m=max(max(q.r,q.g),max(q.b,.01));gl_FragColor=vec4(q.rgb/m,v*m);}'});
+post.add(new T.Mesh(new T.PlaneGeometry(2,2),pm));
+class Surface{
+  constructor(cv,cols){this.cv=cv;this.x=cv.getContext('2d');this.W=cols;this.H=Math.round(cols*CW/1.12);
+    this.rt=new T.WebGLRenderTarget(this.W*4,this.H*6);this.rt.texture.colorSpace=T.SRGBColorSpace;this.px=new Uint8Array(this.W*this.H*24*4);this.dat=new Uint8Array(this.W*this.H*4);this.tx=new T.DataTexture(this.dat,this.W,this.H);this.w=0}
+  paint(sc){const {W,H,px,dat}=this,r=min(2,devicePixelRatio||1),w=Math.round(this.cv.clientWidth*r),h=Math.round(this.cv.clientHeight*r);if(!w)return;
+    if(this.w!==w){this.w=w;this.cv.width=w;this.cv.height=h;this.at=atlas(max(4,Math.round(w/W*2)));const z=gl.getSize(new T.Vector2());if(z.x<w||z.y<h)gl.setSize(max(z.x,w),max(z.y,h),false)}
+    gl.setRenderTarget(this.rt);gl.clear();gl.render(sc.s,sc.cam);gl.readRenderTargetPixels(this.rt,0,0,W*4,H*6,px);
+    const v=[0,0,0,0,0,0],q=[0,0,0,0,0,0];
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){let R=0,G=0,B=0,top=0;
+      for(let k=0;k<6;k++){let l=0;for(let j=0;j<2;j++)for(let i=0;i<2;i++){const e=((H*6-1-(y*6+(k>>1)*2+j))*W*4+x*4+(k&1)*2+i)*4,a=px[e],b=px[e+1],c=px[e+2];R+=a;G+=b;B+=c;l+=a*.3+b*.55+c*.15}v[k]=l/1020;if(v[k]>top)top=v[k]}
+      const o=(y*W+x)*4;if(top<.02){dat[o+3]=0;continue}
+      for(let k=0;k<6;k++)q[k]=min(7,Math.round((v[k]/top)**1.9*top**1.12*7.6));
+      const g=match(q),n=255/max(R,G,B,1),s=.42+.58*min(1,top*1.2);dat[o]=R*n*s;dat[o+1]=G*n*s;dat[o+2]=B*n*s;dat[o+3]=g}
+    /* Nomes escritos direto na grade, só no desenho grande. */
+    if(W>90&&sc.labels)for(const L of sc.labels){const n=Math.round(L.t.length*L.a);if(!n)continue;const p=L.v.clone().project(sc.cam),y=Math.round((1-p.y)/2*H),x0=Math.round((p.x+1)/2*W-L.t.length/2);if(y<0||y>=H)continue;
+      for(let i=-1;i<=n;i++){const x=x0+i;if(x<0||x>=W)continue;const o=(y*W+x)*4;dat[o]=L.c>>16;dat[o+1]=L.c>>8&255;dat[o+2]=L.c&255;dat[o+3]=i<0||i===n?0:L.t.charCodeAt(i)-32}}
+    this.tx.needsUpdate=true;pm.uniforms.d.value=this.tx;pm.uniforms.a.value=this.at;pm.uniforms.s.value.set(W,H);
+    gl.setRenderTarget(null);gl.setViewport(0,0,w,h);gl.clear();gl.render(post,flat);const D=gl.domElement;this.x.clearRect(0,0,w,h);this.x.drawImage(D,0,D.height-h,w,h,0,0,w,h)}
+}
+
+const $=i=>document.getElementById(i),root=document.documentElement.style,still=matchMedia('(prefers-reduced-motion: reduce)');
+$('wall').innerHTML=MODS.map(m=>`<button data-id="${m.id}" style="--a:${m.c[0]};--b:${m.c[1]};--c:${m.c[2]}"><canvas aria-hidden="true"></canvas>${m.n}</button>`).join('');
+const SC=MODS.map(m=>{const s=new m.k(m);for(let i=0;i<90;i++)s.step(1/30,'idle');return s});
+const hero=new Surface($('hero'),116),tiles=[...$('wall').children].map(b=>new Surface(b.firstChild,60));
+let ci=0,mode='idle',timer=0;
+const all=()=>{hero.paint(SC[ci]);tiles.forEach((t,i)=>t.paint(SC[i]))};
+function setMode(m){mode=m;clearTimeout(timer);const c=MODS[ci];for(const b of $('seg').children)b.setAttribute('aria-pressed',b.dataset.m===m);
+  $('title').textContent=m==='scan'?c.scan:m==='done'?'Pronto!':c.n;$('go').textContent=m==='scan'?'Parar':m==='done'?'Recomeçar':'Analisar';
+  if(still.matches){for(let i=0;i<60;i++)SC[ci].step(1/30,m);all()}}
+function pick(id){ci=max(0,MODS.findIndex(m=>m.id===id));const c=MODS[ci];['a','b','c'].forEach((k,i)=>root.setProperty('--'+k,c.c[i]));
+  $('sub').textContent=c.s;$('hero').setAttribute('aria-label','Animação em ASCII: '+c.n);for(const b of $('wall').children)b.setAttribute('aria-pressed',b.dataset.id===c.id);setMode('idle')}
+$('go').onclick=()=>{if(mode==='idle'){setMode('scan');timer=setTimeout(()=>setMode('done'),6500)}else setMode('idle')};
+$('seg').onclick=e=>{const m=e.target.dataset.m;if(m)setMode(m)};
+$('wall').onclick=e=>{const b=e.target.closest('button');if(b){pick(b.dataset.id);history.replaceState(null,'','#'+b.dataset.id);if(innerWidth<641)$('hero').scrollIntoView({block:'start'})}};
+addEventListener('hashchange',()=>pick(location.hash.slice(1)));
+let last=0,n=0;const seen=MODS.map(()=>0);
+function loop(now){requestAnimationFrame(loop);if(still.matches||now-last<30)return;const dt=min(.05,(now-last)/1000);last=now;SC[ci].step(dt,mode);hero.paint(SC[ci]);
+  const i=n++%6;if(i!==ci)SC[i].step(min(.3,(now-seen[i])/1000),'idle');seen[i]=now;tiles[i].paint(SC[i])}
+pick(location.hash.slice(1));
+/* ?bake=<módulo>&cols=100: grava os ciclos parado/analisando/pronto e deixa o resultado em <pre id="baked">. Ver scripts/ascii/bake.py. */
+function bake(id,cols,fps=24){const mod=MODS.find(m=>m.id===id),out={cols,rows:0,fps,clips:[]},all=[],K=8;
+  for(const [name,sec] of [['idle',10.5],['scan',4.75],['done',6]]){const N=Math.round(sec*fps);LOOP=N/fps;const sc=new mod.k(mod),sf=new Surface($('hero'),cols);out.rows=sf.H;
+    for(let i=0;i<N*2;i++)sc.step(1/fps,name);const rec=[];for(let i=0;i<N+K;i++){sf.paint(sc);rec.push(sf.dat.slice());sc.step(1/fps,name)}
+    for(let j=0;j<K;j++)for(let c=0;c<cols*sf.H;c++)if(hash(c)>=(j+1)/(K+1))for(let k=0;k<4;k++)rec[j][c*4+k]=rec[N+j][c*4+k];
+    out.clips.push({name,frames:N});for(let i=0;i<N;i++)all.push(rec[i])}
+  const bytes=new Uint8Array(all.length*all[0].length);all.forEach((f,i)=>bytes.set(f,i*f.length));let bin='';for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+32768));out.data=btoa(bin);
+  document.body.innerHTML='';const p=document.createElement('pre');p.id='baked';p.textContent=JSON.stringify(out);document.body.append(p)}
+const q=/still=(\w+),(\d+)/.exec(location.search),bk=/bake=(\w+)&cols=(\d+)/.exec(location.search);
+if(bk)bake(bk[1],+bk[2]);else if(q){setMode(q[1]);for(let i=0;i<+q[2];i++)SC[ci].step(1/30,mode);all()}else{all();requestAnimationFrame(loop)}
+addEventListener('resize',all);
+}
+</script>
+</body>
+</html>

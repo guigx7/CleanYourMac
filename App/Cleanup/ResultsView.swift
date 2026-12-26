@@ -285,7 +285,7 @@ struct NothingFoundView: View {
 
     var body: some View {
         ModuleStage {
-            ModuleArtwork(module: .cleanup, isAnimating: false)
+            ModuleScene(module: .cleanup, stage: .done)
         } side: {
             VStack(alignment: .leading, spacing: 14) {
                 Text("results.clean.title").font(Theme.display(40))
